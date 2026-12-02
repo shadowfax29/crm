@@ -1,0 +1,620 @@
+<title>TappedIn Setup Guide</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout concept: a sticky step rail beside one long checklist, three tracks (Admin, BD, Fix an error), TapMind orange on cool greys. */
+:root {
+  --bg: #f3f4f6;
+  --surface: #ffffff;
+  --surface-2: #eceef2;
+  --ink: #14161b;
+  --muted: #565d6a;
+  --line: #d8dce3;
+  --accent: #f05623;
+  --accent-ink: #b93d0e;
+  --btn: #d6451a;
+  --btn-ink: #ffffff;
+  --ok: #17724a;
+  --ok-bg: #e2f3ea;
+  --warn: #8a5200;
+  --warn-bg: #fff0d1;
+  --code-bg: #14161b;
+  --code-ink: #e8eaee;
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Manrope", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1014;
+    --surface: #161920;
+    --surface-2: #1e222b;
+    --ink: #eef0f4;
+    --muted: #9aa1ae;
+    --line: #2a2f3a;
+    --accent: #ff6a2d;
+    --accent-ink: #ff8f5c;
+    --btn: #f05623;
+    --btn-ink: #1a0e08;
+    --ok: #4cd39c;
+    --ok-bg: #12281f;
+    --warn: #f2b54a;
+    --warn-bg: #2b2112;
+    --code-bg: #0a0c10;
+    --code-ink: #e8eaee;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1014;
+  --surface: #161920;
+  --surface-2: #1e222b;
+  --ink: #eef0f4;
+  --muted: #9aa1ae;
+  --line: #2a2f3a;
+  --accent: #ff6a2d;
+  --accent-ink: #ff8f5c;
+  --btn: #f05623;
+  --btn-ink: #1a0e08;
+  --ok: #4cd39c;
+  --ok-bg: #12281f;
+  --warn: #f2b54a;
+  --warn-bg: #2b2112;
+  --code-bg: #0a0c10;
+  --code-ink: #e8eaee;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.6;
+  padding-block: 20px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1120px; margin-inline: auto; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+p { margin: 0; }
+code, .mono { font-family: var(--font-mono); font-size: 0.88em; }
+code { background: var(--surface-2); padding: 1px 6px; border-radius: 4px; overflow-wrap: anywhere; }
+a { color: var(--accent-ink); }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* top bar */
+.brand { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-weight: 800; font-size: 1.1rem; }
+.brand svg { width: 26px; height: 26px; }
+.brand small { font-family: var(--font-body); font-weight: 600; font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-left: 4px; }
+
+/* hero */
+.hero { padding-block: 36px 24px; display: grid; gap: 22px; }
+.hero h1 { font-weight: 800; font-size: clamp(2rem, 5.2vw, 3.3rem); max-width: 18ch; }
+.hero h1 em { font-style: normal; color: var(--accent); }
+.lede { max-width: 62ch; color: var(--muted); font-size: 1.05rem; }
+
+.flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+.node { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; min-width: 0; flex: 1 1 150px; }
+.node b { display: block; font-size: 0.9rem; }
+.node span { display: block; color: var(--muted); font-size: 0.8rem; line-height: 1.4; }
+.link { display: flex; align-items: center; justify-content: center; flex: 0 0 auto; color: var(--accent-ink); font-family: var(--font-mono); font-size: 0.72rem; text-align: center; padding-inline: 2px; }
+.link i { font-style: normal; font-size: 1.1rem; margin-inline: 4px; }
+@media (max-width: 760px) { .link { flex-basis: 100%; padding-block: 0; } .link i { transform: rotate(90deg); } }
+
+/* tracks */
+.tracks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 960px) { .tracks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .tracks { grid-template-columns: 1fr; } }
+.track { text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; cursor: pointer; display: grid; gap: 6px; min-width: 0; }
+.track:hover { border-color: var(--accent); }
+.track[aria-selected="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.track .t-title { font-family: var(--font-display); font-weight: 800; font-size: 1.1rem; }
+.track .t-sub { color: var(--muted); font-size: 0.85rem; }
+.bar { height: 6px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
+.bar > i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 99px; transition: width 0.25s ease; }
+.t-count { font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* layout */
+.layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 28px; align-items: start; margin-top: 8px; }
+.rail { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); display: grid; gap: 4px; }
+.rail h2 { font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); font-family: var(--font-body); font-weight: 700; margin-bottom: 6px; }
+.rail a { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; align-items: start; text-decoration: none; color: var(--ink); padding: 6px 8px; border-radius: 8px; font-size: 0.86rem; line-height: 1.35; }
+.rail a:hover { background: var(--surface-2); }
+.rail a .dot { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--line); display: grid; place-items: center; font-size: 0.68rem; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rail a.done .dot { background: var(--ok); border-color: var(--ok); color: var(--surface); }
+.rail a.now { background: var(--surface-2); }
+.rail a.now .dot { border-color: var(--accent); color: var(--accent-ink); }
+.mini { display: none; position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); padding-block: 10px; margin-bottom: 12px; }
+.mini .row { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .rail { display: none; }
+  .mini { display: block; }
+}
+
+/* steps */
+.content { display: grid; gap: 14px; min-width: 0; }
+.intro { color: var(--muted); max-width: 66ch; }
+.step { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; display: grid; gap: 14px; min-width: 0; scroll-margin-top: 20px; }
+.step[data-done="true"] { opacity: 0.72; }
+.step-head { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; align-items: start; }
+.num { width: 34px; height: 34px; border-radius: 10px; background: var(--ink); color: var(--bg); display: grid; place-items: center; font-family: var(--font-display); font-weight: 800; font-variant-numeric: tabular-nums; }
+.step[data-done="true"] .num { background: var(--ok); color: var(--surface); }
+.step h3 { font-size: 1.2rem; font-weight: 700; }
+.where { display: inline-block; margin-top: 4px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-ink); }
+.done-btn { border: 1px solid var(--line); background: transparent; border-radius: 8px; padding: 6px 12px; font-size: 0.82rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.done-btn:hover { border-color: var(--accent); }
+.done-btn[aria-pressed="true"] { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+@media (max-width: 520px) { .step-head { grid-template-columns: 34px minmax(0, 1fr); } .done-btn { grid-column: 1 / -1; justify-self: start; } }
+.do { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.do li::marker { color: var(--accent-ink); font-weight: 700; }
+.do b { font-weight: 700; }
+.note { border-radius: 10px; padding: 10px 14px; font-size: 0.9rem; }
+.note b { display: block; font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 2px; }
+.see { background: var(--ok-bg); color: var(--ok); }
+.see span, .watch span { color: var(--ink); }
+.watch { background: var(--warn-bg); color: var(--warn); }
+.copies { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn { background: var(--btn); color: var(--btn-ink); border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 700; font-size: 0.85rem; cursor: pointer; }
+.btn:hover { filter: brightness(1.06); }
+.btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+.btn.ghost:hover { border-color: var(--accent); }
+details.code { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+details.code summary { cursor: pointer; padding: 8px 14px; font-size: 0.85rem; font-weight: 600; background: var(--surface-2); }
+details.code pre { margin: 0; background: var(--code-bg); color: var(--code-ink); padding: 14px; overflow: auto; max-height: 340px; font-family: var(--font-mono); font-size: 0.78rem; line-height: 1.55; }
+
+/* url checker */
+.checker { border: 1px dashed var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 10px; }
+.checker label { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.checker input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-family: var(--font-mono); font-size: 0.82rem; }
+.checks { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 0.88rem; }
+.checks li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; }
+.checks .ok { color: var(--ok); } .checks .bad { color: #d4351c; } .checks .meh { color: var(--warn); }
+:root[data-theme="dark"] .checks .bad { color: #ff7b66; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .checks .bad { color: #ff7b66; } }
+.verdict { font-weight: 700; }
+
+/* fix track */
+.search { width: 100%; max-width: 520px; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 0.95rem; }
+.layout.solo { grid-template-columns: minmax(0, 1fr); max-width: 860px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font: inherit; font-size: 0.84rem; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
+.chip:focus-visible, .fix summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fixbar { display: grid; gap: 10px; }
+.fix summary { list-style: none; cursor: pointer; display: grid; gap: 6px; }
+.fix summary::-webkit-details-marker { display: none; }
+.fix summary::after { content: "Show the fix"; font-size: 0.78rem; font-weight: 700; color: var(--accent-ink); }
+.fix[open] summary::after { content: "Hide"; }
+.fix .body { display: grid; gap: 8px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.fix .body .why { font-size: 0.98rem; font-weight: 600; }
+.fix { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; display: grid; gap: 8px; min-width: 0; }
+.fix .msg { font-family: var(--font-mono); font-size: 0.82rem; background: var(--surface-2); border-radius: 8px; padding: 8px 10px; overflow-wrap: anywhere; }
+.fix h3 { font-size: 1.05rem; }
+.fix .at { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-ink); }
+.fix ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.empty { color: var(--muted); padding: 18px 0; }
+
+.safe { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; display: grid; gap: 8px; }
+.safe h3 { font-size: 1.1rem; }
+.safe ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.foot { margin-top: 28px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 0.82rem; }
+.toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 16px; border-radius: 99px; font-size: 0.85rem; font-weight: 600; z-index: 20; }
+@media (prefers-reduced-motion: reduce) { .bar > i { transition: none; } }
+</style>
+
+<div class="wrap">
+  <div class="brand">
+    <svg viewBox="0 0 365 372" aria-hidden="true"><path fill="#f05623" d="M198.25,51.13v17.3c0,15.12-9.69,24.93-24.18,24.56l-85.53.67-38.1,72.46,113.86-3.07c8.67-.24,15.79,7.11,15.64,16.15l1.19,145.78,91.21-44.37.43-116.11c0-8.7,6.76-15.75,15.1-15.75h23.88v144.34c0,6.35-3.49,12.14-8.98,14.89l-121.37,60.9c-14.52,7.68-31.73-3.19-31.94-20.17l-1.8-146.05-130.23,1.92c-13.14.19-21.62-14.44-15.35-26.49l62.64-110.95c4.03-7.74,11.72-15,20.16-15.24l113.34-.79Z"/><path fill="#f47e20" d="M313.9,50.95v99.68h14.85c18.37,0,33.19-14.49,32.92-32.2l.75-107.39c-.09-6.12-7.66-11.04-14.01-11.04h-116.54c-19.3,0-34.83,15.29-34.42,33.9l.28,12.58,116.16.04v4.43Z"/></svg>
+    TappedIn <small>TapMind</small>
+  </div>
+
+  <section class="hero">
+    <h1>Connect TappedIn to <em>your own</em> Google Sheet</h1>
+    <p class="lede">Admins prepare the shared files once. Each BD then makes a private copy, deploys one script from it and pastes two values into the Chrome extension. Plan on about 10 minutes the first time.</p>
+
+    <div class="flow" aria-label="How the pieces connect">
+      <div class="node"><b>TappedIn extension</b><span>Runs in your Chrome</span></div>
+      <div class="link"><i>→</i>Web App URL<br>+ secret token</div>
+      <div class="node"><b>Your Apps Script</b><span>Runs as you, lives inside your sheet</span></div>
+      <div class="link"><i>→</i></div>
+      <div class="node"><b>Your BD sheet</b><span>Private, 15 columns on Sheet1</span></div>
+      <div class="link"><i>→</i>Allowed once</div>
+      <div class="node"><b>Manager Sheet</b><span>Shared, tagged by BD name and email</span></div>
+    </div>
+
+    <div class="tracks" role="tablist" aria-label="Choose your track">
+      <button class="track" role="tab" id="tab-admin" data-tab="admin" aria-selected="true"><span class="t-title">Admin: prepare once</span><span class="t-sub">Templates, script, Manager Sheet, hand-out</span><span class="bar"><i></i></span><span class="t-count"></span></button>
+      <button class="track" role="tab" id="tab-bd" data-tab="bd" aria-selected="false"><span class="t-title">BD: set up your copy</span><span class="t-sub">Copy, deploy, connect, first sync</span><span class="bar"><i></i></span><span class="t-count"></span></button>
+      <button class="track" role="tab" id="tab-install" data-tab="install" aria-selected="false"><span class="t-title">Install in Chrome</span><span class="t-sub">Unzip, Load unpacked, pin the icon</span><span class="bar"><i></i></span><span class="t-count"></span></button>
+      <button class="track" role="tab" id="tab-fix" data-tab="fix" aria-selected="false"><span class="t-title">Fix an error</span><span class="t-sub">Search by the message you see</span><span class="bar" style="visibility:hidden"><i></i></span><span class="t-count" id="fix-count"></span></button>
+    </div>
+  </section>
+
+  <div class="mini" id="mini" aria-live="polite"><div class="row"><span id="mini-label"></span><span id="mini-count"></span></div><div class="bar"><i id="mini-bar"></i></div></div>
+
+  <main class="layout">
+    <nav class="rail" id="rail" aria-label="Steps"></nav>
+    <div class="content" id="content" role="tabpanel"></div>
+  </main>
+
+  <div class="foot"><span>Progress is saved in this browser only.</span><button class="btn ghost" id="reset" type="button">Clear my ticks</button></div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+var FILES = { gs: "/**\n * TappedIn - Sheets Proxy (one per BD sheet)\n *\n * Runs as the BD who deploys it. The TappedIn Chrome extension sends Sheets API\n * requests here (with a secret token) instead of calling Google directly, so no\n * Google Cloud project or OAuth client is needed.\n *\n * Only two spreadsheets can ever be touched through this proxy:\n *   1. The BD sheet this script is attached to.\n *   2. Manager Sheet(s) explicitly allowed via the TappedIn menu.\n */\n\nvar PROP_TOKEN = 'TAPPEDIN_TOKEN';\nvar PROP_SHEET_ID = 'TAPPEDIN_SHEET_ID';\nvar PROP_ALLOWED = 'TAPPEDIN_ALLOWED_IDS';\nvar SHEETS_BASE = 'https://sheets.googleapis.com/v4/';\nvar SERVICE_HINT = 'The Google Sheets API is not enabled for this script. In Apps Script, click Services (+) next to Services in the left sidebar, add Google Sheets API, then try again.';\n\n/* ---------------------------------------------------------------\n   MENU\n--------------------------------------------------------------- */\n\nfunction onOpen() {\n  SpreadsheetApp.getUi()\n    .createMenu('TappedIn')\n    .addItem('1. Setup / show connection details', 'setupTappedIn')\n    .addItem('2. Allow Manager Sheet', 'allowManagerSheet')\n    .addItem('3. Test connection', 'testConnection')\n    .addSeparator()\n    .addItem('Regenerate token', 'regenerateToken')\n    .addToUi();\n}\n\nfunction setupTappedIn() {\n  var props = PropertiesService.getScriptProperties();\n  props.setProperty(PROP_SHEET_ID, SpreadsheetApp.getActiveSpreadsheet().getId());\n\n  if (!props.getProperty(PROP_TOKEN)) {\n    props.setProperty(PROP_TOKEN, newToken_());\n  }\n  showDetails_();\n}\n\nfunction regenerateToken() {\n  var ui = SpreadsheetApp.getUi();\n  var res = ui.alert(\n    'Regenerate token?',\n    'The current token stops working immediately. You must paste the new token into TappedIn.',\n    ui.ButtonSet.YES_NO\n  );\n  if (res !== ui.Button.YES) return;\n\n  PropertiesService.getScriptProperties().setProperty(PROP_TOKEN, newToken_());\n  showDetails_();\n}\n\nfunction allowManagerSheet() {\n  var ui = SpreadsheetApp.getUi();\n  var res = ui.prompt(\n    'Allow Manager Sheet',\n    'Paste the Manager Sheet URL (you must already have Editor access to it):',\n    ui.ButtonSet.OK_CANCEL\n  );\n  if (res.getSelectedButton() !== ui.Button.OK) return;\n\n  var match = /\\/d\\/([a-zA-Z0-9_-]+)/.exec(res.getResponseText());\n  if (!match) {\n    ui.alert('That does not look like a Google Sheet URL.');\n    return;\n  }\n\n  var id = match[1];\n  try {\n    SpreadsheetApp.openById(id).getName();\n  } catch (err) {\n    ui.alert('You do not have access to that sheet. Ask the manager to share it with you as Editor, then try again.');\n    return;\n  }\n\n  var props = PropertiesService.getScriptProperties();\n  var list = JSON.parse(props.getProperty(PROP_ALLOWED) || '[]');\n  if (list.indexOf(id) === -1) list.push(id);\n  props.setProperty(PROP_ALLOWED, JSON.stringify(list));\n\n  ui.alert('Manager Sheet allowed.');\n}\n\nfunction testConnection() {\n  var ui = SpreadsheetApp.getUi();\n  var props = PropertiesService.getScriptProperties();\n  var sheetId = props.getProperty(PROP_SHEET_ID);\n\n  if (!sheetId) {\n    ui.alert('Run \"1. Setup / show connection details\" first.');\n    return;\n  }\n\n  var result = forward_({\n    method: 'GET',\n    path: 'spreadsheets/' + sheetId + '/values/' + encodeURIComponent('Sheet1!A1:O1')\n  });\n\n  if (result.status === 200) {\n    var cols = (JSON.parse(result.body).values || [[]])[0].length;\n    ui.alert('Connection OK. Header row has ' + cols + ' columns (expected 15).');\n  } else {\n    var msg = result.body;\n    try { msg = JSON.parse(result.body).error.message; } catch (e) {}\n    ui.alert('Test failed (HTTP ' + result.status + '):\\n' + msg);\n  }\n}\n\nfunction showDetails_() {\n  var props = PropertiesService.getScriptProperties();\n  var token = props.getProperty(PROP_TOKEN);\n  var url = '';\n  try { url = ScriptApp.getService().getUrl() || ''; } catch (e) {}\n\n  var html =\n    '<div style=\"font-family:Arial,sans-serif;font-size:13px\">' +\n    '<p><b>Web App URL<\/b><br>(Also shown when you deploy. It must end in /exec)<\/p>' +\n    '<textarea readonly style=\"width:100%;height:56px\">' + (url || 'Not deployed yet. Deploy > New deployment > Web app.') + '<\/textarea>' +\n    '<p><b>Secret token<\/b><br>Paste this into TappedIn. Do not share it.<\/p>' +\n    '<textarea readonly style=\"width:100%;height:56px\">' + token + '<\/textarea>' +\n    '<\/div>';\n\n  SpreadsheetApp.getUi().showModalDialog(\n    HtmlService.createHtmlOutput(html).setWidth(460).setHeight(300),\n    'TappedIn connection details'\n  );\n}\n\nfunction newToken_() {\n  return Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');\n}\n\n/* ---------------------------------------------------------------\n   WEB APP ENDPOINTS\n--------------------------------------------------------------- */\n\nfunction doGet() {\n  return ContentService.createTextOutput('TappedIn proxy is running.');\n}\n\nfunction doPost(e) {\n  try {\n    var req = JSON.parse(e.postData.contents);\n    var props = PropertiesService.getScriptProperties();\n    var token = props.getProperty(PROP_TOKEN);\n\n    if (!token || !safeEqual_(String(req.token || ''), token)) {\n      return json_({ status: 401, body: errBody_('Invalid token') });\n    }\n\n    if (req.action === 'ping') {\n      return json_(ping_());\n    }\n\n    if (req.action === 'sheets') {\n      return json_(forward_(req));\n    }\n\n    return json_({ status: 400, body: errBody_('Unknown action') });\n  } catch (err) {\n    return json_({ status: 500, body: errBody_(String(err)) });\n  }\n}\n\n/* ---------------------------------------------------------------\n   HANDLERS\n--------------------------------------------------------------- */\n\nfunction ping_() {\n  var props = PropertiesService.getScriptProperties();\n  var id = props.getProperty(PROP_SHEET_ID);\n  if (!id) {\n    return { status: 400, body: errBody_('Run Setup from the TappedIn menu first') };\n  }\n\n  var ss = SpreadsheetApp.openById(id);\n  var email = '';\n  try { email = Session.getEffectiveUser().getEmail(); } catch (e) {}\n\n  return {\n    status: 200,\n    body: JSON.stringify({\n      ok: true,\n      spreadsheetId: id,\n      spreadsheetUrl: ss.getUrl(),\n      name: ss.getName(),\n      email: email\n    })\n  };\n}\n\n/**\n * Forwards one Sheets API v4 request.\n * req.method : GET | POST | PUT\n * req.path   : everything after https://sheets.googleapis.com/v4/  (query string included)\n * req.body   : optional JSON body\n */\nfunction forward_(req) {\n  var props = PropertiesService.getScriptProperties();\n  var method = String(req.method || 'GET').toUpperCase();\n  var path = String(req.path || '');\n\n  if (['GET', 'POST', 'PUT'].indexOf(method) === -1) {\n    return { status: 405, body: errBody_('Method not allowed') };\n  }\n\n  var match = /^spreadsheets\\/([A-Za-z0-9_-]+)(?=$|[\\/:?])/.exec(path);\n  if (!match || path.indexOf('..') !== -1) {\n    return { status: 400, body: errBody_('Path not allowed') };\n  }\n\n  var allowed = JSON.parse(props.getProperty(PROP_ALLOWED) || '[]');\n  allowed.push(props.getProperty(PROP_SHEET_ID));\n  if (allowed.indexOf(match[1]) === -1) {\n    return { status: 403, body: errBody_('Spreadsheet not allowed. Use the TappedIn menu to allow the Manager Sheet.') };\n  }\n\n  var options = {\n    method: method.toLowerCase(),\n    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },\n    muteHttpExceptions: true\n  };\n\n  if (req.body !== undefined && req.body !== null && method !== 'GET') {\n    options.contentType = 'application/json';\n    options.payload = JSON.stringify(req.body);\n  }\n\n  var res = UrlFetchApp.fetch(SHEETS_BASE + path, options);\n  var status = res.getResponseCode();\n  var text = res.getContentText();\n\n  if (status === 403 && text.indexOf('SERVICE_DISABLED') !== -1) {\n    return { status: 403, body: errBody_(SERVICE_HINT) };\n  }\n\n  return { status: status, body: text };\n}\n\n/* ---------------------------------------------------------------\n   HELPERS\n--------------------------------------------------------------- */\n\nfunction json_(obj) {\n  return ContentService\n    .createTextOutput(JSON.stringify(obj))\n    .setMimeType(ContentService.MimeType.JSON);\n}\n\nfunction errBody_(message) {\n  return JSON.stringify({ error: { message: message } });\n}\n\nfunction safeEqual_(a, b) {\n  if (a.length !== b.length) return false;\n  var diff = 0;\n  for (var i = 0; i < a.length; i++) {\n    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);\n  }\n  return diff === 0;\n}\n", json: "{\n  \"timeZone\": \"Asia/Kolkata\",\n  \"exceptionLogging\": \"STACKDRIVER\",\n  \"runtimeVersion\": \"V8\",\n  \"oauthScopes\": [\n    \"https://www.googleapis.com/auth/spreadsheets\",\n    \"https://www.googleapis.com/auth/script.external_request\",\n    \"https://www.googleapis.com/auth/script.container.ui\"\n  ],\n  \"webapp\": {\n    \"executeAs\": \"USER_DEPLOYING\",\n    \"access\": \"ANYONE_ANONYMOUS\"\n  },\n  \"dependencies\": {\n    \"enabledAdvancedServices\": [\n      {\n        \"userSymbol\": \"Sheets\",\n        \"serviceId\": \"sheets\",\n        \"version\": \"v4\"\n      }\n    ]\n  }\n}\n" };
+var COPY = {
+  gs: { label: "Copy Code.gs", text: FILES.gs },
+  json: { label: "Copy appsscript.json", text: FILES.json },
+  ext: { label: "Copy chrome://extensions", text: "chrome://extensions" },
+  sheet1: { label: "Copy tab name: Sheet1", text: "Sheet1" },
+  master: { label: "Copy file name", text: "TappedIn Master Template" },
+  mgr: { label: "Copy file name", text: "TappedIn Manager Sheet" },
+  ok15: { label: "Copy expected message", text: "Connection OK. Header row has 15 columns (expected 15)." },
+  running: { label: "Copy expected text", text: "TappedIn proxy is running." }
+};
+
+var STEPS = {
+  install: [
+    { id: "i1", where: "Your computer", title: "Get the extension zip and unzip it",
+      do: [ "Save <code>TappedIn-extension.zip</code> from the admin to your computer.", "Windows: right-click the zip and choose <b>Extract All</b>. Mac: double-click the zip.", "Move the unzipped folder somewhere permanent, for example <code>Documents\\TappedIn</code>." ],
+      see: "A normal folder called <b>TappedIn-extension</b> (or similar), no longer a zip.",
+      watch: "Chrome runs the extension straight from this folder. If you move, rename or delete it later, TappedIn stops working. Do not leave it in Downloads or on the Desktop where it may get cleaned up." },
+    { id: "i2", where: "Your computer", title: "Check you have the right folder",
+      do: [ "Open the unzipped folder.", "Look at the files directly inside it." ],
+      see: "<code>manifest.json</code>, <code>background.js</code>, <code>popup.html</code> and an <code>icons</code> folder, all at the top level.",
+      watch: "Some unzip tools create a folder inside a folder. If you only see one more folder and no <code>manifest.json</code>, open that inner folder. That inner one is the one Chrome needs." },
+    { id: "i3", where: "Chrome", title: "Open the extensions page",
+      do: [ "Open a new tab in Chrome.", "Click the address bar, paste <code>chrome://extensions</code> and press Enter." ],
+      copy: ["ext"],
+      see: "The <b>Extensions</b> page with a list of your installed extensions (it may be empty).",
+      watch: "Chrome blocks links to <code>chrome://</code> pages from other pages, so a clickable link will not work here. Paste it yourself. Edge users use <code>edge://extensions</code> and Brave users <code>brave://extensions</code>. The steps after this are the same." },
+    { id: "i4", where: "Chrome, Extensions page", title: "Switch on Developer mode",
+      do: [ "Find the <b>Developer mode</b> switch at the top right of the Extensions page.", "Turn it on." ],
+      see: "Three new buttons appear at the top left: <b>Load unpacked</b>, <b>Pack extension</b> and <b>Update</b>.",
+      watch: "If the switch is greyed out, your company has locked it with a Chrome policy. Ask your IT admin to allow developer mode, or to push the extension to your browser." },
+    { id: "i5", where: "Chrome, Extensions page", title: "Load the unpacked folder",
+      do: [ "Click <b>Load unpacked</b>.", "In the file picker, select the folder that holds <code>manifest.json</code> (from step 2).", "Click <b>Select Folder</b> (Windows) or <b>Open</b> (Mac)." ],
+      see: "A <b>TappedIn</b> card with the orange logo and version <b>2.2.0</b>, switched on, with no red <b>Errors</b> button.",
+      watch: "Select the folder itself, do not open it and pick a file inside. If Chrome says <b>Manifest file is missing or unreadable</b>, you chose the wrong level. Go back to step 2." },
+    { id: "i6", where: "Chrome toolbar", title: "Pin the TappedIn icon",
+      do: [ "Click the puzzle-piece icon to the right of the address bar.", "Find <b>TappedIn</b> and click the pin beside it." ],
+      see: "The orange TapMind icon stays visible on the toolbar.",
+      watch: "An unpinned extension still works, but you would have to open the puzzle menu every time you need the popup." },
+    { id: "i7", where: "TappedIn popup", title: "Check that it opened",
+      do: [ "Click the TappedIn icon.", "Look at the status beside the logo." ],
+      see: "The popup opens with the TappedIn logo and a <b>Not Live</b> status. That is correct for now because it is not connected to a sheet yet.",
+      watch: "<b>Not Live</b> at this point is not a fault. It turns <b>Live</b> after you finish the <b>BD: set up your copy</b> track and click Connect. If you have not done that track yet, switch to it now." },
+    { id: "i8", where: "Chrome, Extensions page", title: "Updating to a new version later",
+      do: [ "Close nothing. Replace the files in your existing TappedIn folder with the files from the new zip, overwriting the old ones.", "Open <code>chrome://extensions</code> and click the circular <b>Reload</b> arrow on the TappedIn card." ],
+      copy: ["ext"],
+      see: "The version number on the card changes, and your connection and tracker data are still there.",
+      watch: "Use <b>Reload</b>, not <b>Remove</b>. Removing the extension clears its saved URL, token and local settings, and you would have to connect again." }
+  ],
+  admin: [
+    { id: "a0", where: "Google Apps Script", title: "Check that your domain allows public web apps",
+      do: [ "Open <b>script.google.com</b> and click <b>New project</b>.", "Click <b>Deploy</b> then <b>New deployment</b>, click the gear and choose <b>Web app</b>.", "Open the <b>Who has access</b> list. Close the dialog without deploying." ],
+      see: "<b>Anyone</b> is in the list and can be selected.",
+      watch: "If <b>Anyone</b> is missing or greyed out, your Workspace admin has blocked public web apps. Stop here and ask them to allow it. The rest of the setup cannot work without it." },
+    { id: "a1", where: "Google Drive", title: "Create the master BD template",
+      do: [ "In Drive, click <b>New</b> then <b>File upload</b> and pick <code>TappedIn_BD_Sheet_Template.xlsx</code>.", "Open the file. Click <b>File</b> then <b>Save as Google Sheets</b>.", "Rename the new sheet to <b>TappedIn Master Template</b>." ],
+      copy: ["master"],
+      see: "One tab named <b>Sheet1</b> and an orange header row with 15 columns, <b>Name</b> to <b>Follow-Up 4</b>.",
+      watch: "Do not rename the tab, move columns or add example rows. TappedIn checks the 15 headers when a BD connects." },
+    { id: "a2", where: "Sheet, Extensions menu", title: "Paste the script into the master",
+      do: [ "In the master sheet click <b>Extensions</b> then <b>Apps Script</b>.", "Select everything in <code>Code.gs</code> and delete it.", "Paste the full script with the button below, then click <b>Save</b> (disk icon)." ],
+      copy: ["gs"], code: "gs",
+      see: "The editor shows the TappedIn Sheets Proxy script, around 270 lines.",
+      watch: "Paste into <code>Code.gs</code>, not into a new file." },
+    { id: "a3", where: "Apps Script editor", title: "Paste the manifest and confirm the Sheets service",
+      do: [ "Click the <b>gear icon</b> (Project Settings) in the left bar.", "Tick <b>Show &quot;appsscript.json&quot; manifest file in editor</b>.", "Go back to <b>Editor</b>, open <code>appsscript.json</code> and replace all of it with the manifest below, then <b>Save</b>.", "Check the left bar: under <b>Services</b> you should see <b>Sheets</b>." ],
+      copy: ["json"], code: "json",
+      see: "<b>Sheets</b> is listed under Services.",
+      watch: "If Sheets is not listed, click the <b>+</b> beside Services, choose <b>Google Sheets API</b>, keep version v4 and the identifier <code>Sheets</code>, and click <b>Add</b>. Without it, Test connection fails with &ldquo;Google Sheets API has not been used in project&hellip;&rdquo;." },
+    { id: "a4", where: "Google Drive", title: "Leave the master untouched and share it",
+      do: [ "Close the script tab. Do <b>not</b> run Setup and do <b>not</b> deploy on the master.", "Click <b>Share</b> and give the TapMind BD team <b>Viewer</b> access so they can make their own copy." ],
+      see: "The master has no deployment and no token. Each copy starts clean.",
+      watch: "Your own working sheet is separate. Keep using it as your BD sheet and do not turn it into the master." },
+    { id: "a5", where: "Google Drive", title: "Create the Manager Sheet and share it with every BD",
+      do: [ "Upload <code>TappedIn_Manager_Sheet_Template.xlsx</code> and choose <b>File</b> then <b>Save as Google Sheets</b>.", "Rename it <b>TappedIn Manager Sheet</b>.", "Click <b>Share</b> and add every BD as <b>Editor</b>." ],
+      copy: ["mgr"],
+      see: "A tab named <b>Manager View</b> with 17 headers. The last two are <b>BD Name</b> and <b>BD Email</b>.",
+      watch: "Editor access is required. Each BD&rsquo;s script writes to this sheet as that BD." },
+    { id: "a6", where: "Chrome on each computer", title: "Hand out the kit",
+      do: [ "Send each BD: the extension zip, the master template link, the Manager Sheet link and this page with <code>#bd</code> on the end.", "Tell them to unzip the extension into a folder they will keep, for example <code>Documents\\TappedIn</code>.", "Loading the extension is covered in the BD track." ],
+      see: "Each BD has four things: zip, template link, Manager Sheet link, this guide.",
+      watch: "Chrome reads an unpacked extension straight from its folder. If the folder is moved or deleted, the extension stops working." },
+    { id: "a7", where: "With one BD", title: "Pilot with one BD before the rest",
+      do: [ "Sit with one BD while they follow the BD track end to end.", "Confirm the status reads <b>Live</b>, a sync adds rows to their sheet, and the rows appear in the Manager Sheet.", "Then send the kit to everyone else." ],
+      see: "Their sheet shows rows after <b>Sync Now</b> and the Manager Sheet shows the same rows with their name and email.",
+      watch: "Chrome may show a banner about developer-mode extensions. That is normal for an unpacked extension." }
+  ],
+  bd: [
+    { id: "b1", where: "Google Sheets", title: "Make your own copy",
+      do: [ "Open the master template link.", "Click <b>File</b> then <b>Make a copy</b> and name it <b>TappedIn - Your Name</b>.", "Open your copy and reload the browser tab." ],
+      see: "A <b>TappedIn</b> menu appears after <b>Help</b> in the menu bar.",
+      watch: "Work only in your copy, never in the master. If the menu does not appear, wait a few seconds and reload again." },
+    { id: "b2", where: "Your sheet, TappedIn menu", title: "Run Setup and approve access",
+      do: [ "Click <b>TappedIn</b> then <b>1. Setup / show connection details</b>.", "Google asks for permission. Click <b>Review permissions</b> and choose your TapMind account.", "On the warning screen click <b>Advanced</b>, then <b>Go to TappedIn (unsafe)</b>, then <b>Allow</b>.", "Click <b>1. Setup</b> a second time if nothing opened after you approved." ],
+      see: "A <b>TappedIn connection details</b> window with a Web App URL box and a Secret token.",
+      watch: "&ldquo;Google hasn&rsquo;t verified this app&rdquo; is expected. The script is your own copy, not a published app. The Web App URL box says <i>Not deployed yet</i> until the next step." },
+    { id: "b3", where: "Apps Script, Deploy button", title: "Deploy the script as a web app",
+      do: [ "Click <b>Extensions</b> then <b>Apps Script</b>.", "Click the blue <b>Deploy</b> button (top right) then <b>New deployment</b>.", "Click the gear next to <i>Select type</i> and choose <b>Web app</b>.", "Description: <code>v1</code>. <b>Execute as: Me</b>. <b>Who has access: Anyone</b>.", "Click <b>Deploy</b>, approve again if asked, then copy the <b>Web app URL</b>." ],
+      see: "A URL that starts with <code>https://script.google.com/macros/s/</code> and ends with <code>/exec</code>.",
+      watch: "Use <b>Deploy &gt; New deployment</b>. Do not use <i>Test deployments</i> (its URL ends in <code>/dev</code> and only works for you). Do not pick <i>Anyone within TapMind</i>. Do not use the editor&rsquo;s <b>Run</b> button for anything here; it fails with &ldquo;Cannot call SpreadsheetApp.getUi() from this context&rdquo;." },
+    { id: "b4", where: "Incognito window", title: "Test the URL before you use it",
+      do: [ "Open a Chrome <b>Incognito</b> window.", "Paste the Web App URL and press Enter, or check it below first." ],
+      copy: ["running"], widget: "urlcheck",
+      see: "The page says <b>TappedIn proxy is running.</b> with no sign-in prompt.",
+      watch: "A Google sign-in page means access is not set to Anyone. &ldquo;Unable to open the file&rdquo; means the wrong URL or an old deployment. Fix it in Manage deployments before going on." },
+    { id: "b5", where: "Your sheet, TappedIn menu", title: "Copy your secret token",
+      do: [ "Back in the sheet click <b>TappedIn</b> then <b>1. Setup / show connection details</b> again.", "Copy the <b>Secret token</b> from the window." ],
+      see: "A long string of letters and numbers, about 64 characters.",
+      watch: "The token is a password for your sheet. Do not post it in a chat group. If it leaks, use <b>TappedIn &gt; Regenerate token</b>." },
+    { id: "b6", where: "Your sheet, TappedIn menu", title: "Allow the Manager Sheet",
+      do: [ "Check that you can open the Manager Sheet (the admin shares it as Editor).", "Click <b>TappedIn</b> then <b>2. Allow Manager Sheet</b>.", "Paste the Manager Sheet URL and click <b>OK</b>." ],
+      see: "A message saying <b>Manager Sheet allowed.</b>",
+      watch: "&ldquo;You do not have access to that sheet&rdquo; means the admin has not shared it with you as Editor yet." },
+    { id: "b7", where: "Your sheet, TappedIn menu", title: "Run Test connection",
+      do: [ "Click <b>TappedIn</b> then <b>3. Test connection</b>." ],
+      copy: ["ok15"],
+      see: "<b>Connection OK. Header row has 15 columns (expected 15).</b>",
+      watch: "If it says the Google Sheets API is not enabled, open Apps Script, remove <b>Sheets</b> under Services if it is listed, then add <b>Google Sheets API</b> again. Wait two minutes and retry." },
+    { id: "b8", where: "Chrome", title: "Install the extension",
+      do: [ "Unzip the extension into a folder you will keep.", "Open a new tab and go to <code>chrome://extensions</code>.", "Switch on <b>Developer mode</b> (top right).", "Click <b>Load unpacked</b> and choose the unzipped folder.", "Click the puzzle-piece icon and pin <b>TappedIn</b>." ],
+      copy: ["ext"],
+      see: "TappedIn appears in the extensions list and the orange icon shows in the toolbar.",
+      watch: "Choose the folder that contains <code>manifest.json</code>, not a folder one level above it. Chrome does not open <code>chrome://</code> links from other pages, so paste the address yourself. A fuller walkthrough, including updates, is in the <b>Install in Chrome</b> tab." },
+    { id: "b9", where: "TappedIn popup", title: "Connect the extension",
+      do: [ "Click the TappedIn icon.", "Paste the <b>Web App URL</b> and the <b>Secret token</b> in the two fields.", "Click <b>Connect</b>." ],
+      see: "<b>Connected successfully.</b> The status beside the logo turns <b>Live</b> and an <b>Open Google Sheet</b> link appears.",
+      watch: "The popup names the cause of any failure. Look it up in the <b>Fix an error</b> tab. A failed attempt stores nothing, so you can simply correct the value and click Connect again." },
+    { id: "b10", where: "TappedIn dashboard", title: "Connect your Manager Sheet",
+      do: [ "In the popup click <b>Open Tracker Dashboard</b>.", "Under <b>Connect Manager Sheet</b> enter the Manager Sheet URL, your name and your TapMind email.", "Click <b>Connect Manager Sheet</b>." ],
+      see: "The Manager Integration badge changes from <b>Not Connected</b> to connected.",
+      watch: "&ldquo;This Manager Sheet is not allowed yet&rdquo; means step 6 was skipped. Run <b>TappedIn &gt; 2. Allow Manager Sheet</b> in your sheet." },
+    { id: "b11", where: "TappedIn popup", title: "Run your first sync",
+      do: [ "Click <b>Sync Now</b> in the popup.", "Keep the LinkedIn tab open until it finishes.", "Open your sheet and the dashboard." ],
+      see: "Rows in your sheet, counts in the dashboard, and your rows in the Manager Sheet tagged with your name and email.",
+      watch: "Auto Sync only reminds you at the interval you chose. Sync needs a LinkedIn tab, so it cannot run fully in the background." }
+  ]
+};
+
+var FIXES = [
+  { at: "Chrome, Load unpacked", msg: "Manifest file is missing or unreadable", why: "You selected a folder that does not directly contain manifest.json, usually the parent of the real folder.", fix: ["Open the folder you chose and look for <code>manifest.json</code>.", "If you only see another folder, select that inner folder instead.", "Click <b>Load unpacked</b> again."] },
+  { at: "Chrome, Extensions page", msg: "Load unpacked is missing, or Developer mode cannot be switched on", why: "Developer mode is off, or a company Chrome policy has locked it.", fix: ["Turn on the <b>Developer mode</b> switch at the top right.", "If it is greyed out, ask your IT admin to allow developer mode or to deploy TappedIn to your browser."] },
+  { at: "Chrome, Extensions page", msg: "TappedIn shows a red Errors button, or stopped working after a restart", why: "The extension folder was moved, renamed or deleted, or files were only partly copied.", fix: ["Put the full extension folder back where it was, or load the new location with <b>Load unpacked</b>.", "Click <b>Reload</b> on the card.", "If you removed it, reconnect with your URL and token."] },
+  { at: "Chrome, startup", msg: "Disable developer mode extensions", why: "Chrome shows this notice for every unpacked extension. It is a reminder, not an error.", fix: ["Click away or dismiss the notice. Do not click Disable.", "If TappedIn was disabled, open <code>chrome://extensions</code> and switch it back on."] },
+  { at: "Extension popup", msg: "Google is asking for a sign-in, so the Web App is not open to Anyone.", why: "The deployment is restricted, often to people inside TapMind.", fix: ["Apps Script, <b>Deploy &gt; Manage deployments</b>, click the pencil.", "Set <b>Who has access</b> to <b>Anyone</b> (not Anyone within TapMind).", "Set <b>Version</b> to <b>New version</b> and click <b>Deploy</b>.", "Test the URL in Incognito. It must say &ldquo;TappedIn proxy is running.&rdquo;"] },
+  { at: "Extension popup", msg: "Google cannot open this Web App URL. Check that it is the full URL ending in /exec and that the deployment allows Anyone.", why: "The URL is a test URL, an old deployment, or was copied only in part.", fix: ["Make a real deployment with <b>Deploy &gt; New deployment &gt; Web app</b>.", "Copy the new URL. It ends in <code>/exec</code>.", "Test it in Incognito, then paste it into the popup with <b>Change URL / token</b>."] },
+  { at: "Extension popup", msg: "Unexpected reply from the TappedIn script. Re-deploy it as a Web App (Execute as: Me, Who has access: Anyone) and paste the /exec URL.", why: "The URL answered with something other than the script&rsquo;s reply.", fix: ["Redeploy as a web app with <b>Execute as: Me</b> and <b>Anyone</b>.", "Paste the <code>/exec</code> URL, not a <code>/dev</code> URL."] },
+  { at: "Extension popup", msg: "Web App URL must start with https://script.google.com/ and end with /exec. Do not use the /dev URL.", why: "The field holds something else, such as a sheet URL or a /dev link.", fix: ["Copy the Web app URL from the <b>New deployment</b> dialog or from <b>Manage deployments</b>."] },
+  { at: "Extension popup", msg: "Secret token was rejected. Reconnect TappedIn with the current token.", why: "The token was regenerated or mistyped.", fix: ["In your sheet run <b>TappedIn &gt; 1. Setup</b> and copy the token.", "In the popup click <b>Change URL / token</b>, paste it and click <b>Connect</b>."] },
+  { at: "Extension popup", msg: "Could not reach the TappedIn script. Check your internet connection and the Web App URL.", why: "No internet, a wrong URL, or the request timed out.", fix: ["Check your connection and open the URL in a normal tab.", "If it times out, try again in a minute."] },
+  { at: "Extension popup", msg: "Row 1 of your sheet does not match the TappedIn template.", why: "A header was renamed, moved or deleted.", fix: ["Compare row 1 with the template. The 15 headers run from <b>Name</b> to <b>Follow-Up 4</b> in columns A to O.", "Fix the listed headers and connect again."] },
+  { at: "Extension popup", msg: "Could not read \"Sheet1\" in your sheet. The first tab must be named exactly Sheet1.", why: "The tab was renamed or the copy came from a different file.", fix: ["Rename the first tab to <code>Sheet1</code>, with a capital S and no spaces."] },
+  { at: "Sheet, Test connection", msg: "Google Sheets API has not been used in project … or it is disabled.", why: "The Sheets service is not switched on for your copy of the script.", fix: ["Apps Script, left bar, <b>Services</b>. If <b>Sheets</b> is listed, remove it first.", "Click <b>+</b>, choose <b>Google Sheets API</b>, click <b>Add</b>.", "Wait two minutes and run Test connection again. Do not use the console link in the error."] },
+  { at: "Sheet, Test connection", msg: "The Google Sheets API is not enabled for this script.", why: "Same cause as the message above, shown in plain language.", fix: ["Add <b>Google Sheets API</b> under <b>Services</b> in Apps Script, then retry."] },
+  { at: "Sheet, Test connection", msg: "Spreadsheet not allowed. Use the TappedIn menu to allow the Manager Sheet.", why: "The script has not been told to trust that sheet, or Setup has not run.", fix: ["Run <b>TappedIn &gt; 1. Setup</b> again, then retry.", "For the Manager Sheet run <b>TappedIn &gt; 2. Allow Manager Sheet</b>."] },
+  { at: "Dashboard", msg: "This Manager Sheet is not allowed yet. In your own TappedIn sheet, open the TappedIn menu > 2. Allow Manager Sheet…", why: "Step 6 of the BD track was skipped.", fix: ["In your own sheet run <b>TappedIn &gt; 2. Allow Manager Sheet</b> and paste the Manager Sheet URL.", "Make sure the admin has shared it with you as Editor."] },
+  { at: "Apps Script, Execution log", msg: "Exception: Cannot call SpreadsheetApp.getUi() from this context.", why: "A menu function was started with the editor&rsquo;s Run button. It only works from the sheet&rsquo;s own menu.", fix: ["Ignore the log. Use the <b>TappedIn</b> menu inside the Google Sheet instead."] },
+  { at: "Apps Script, Deploy", msg: "Who has access shows no Anyone option", why: "Your Workspace admin has blocked public web apps.", fix: ["Ask the Workspace admin to allow it. The design needs a web app the extension can reach without signing in."] },
+  { at: "Your sheet", msg: "There is no TappedIn menu in the sheet", why: "The script is not saved, or the sheet has not reloaded since you pasted it.", fix: ["Open Extensions &gt; Apps Script and confirm <code>Code.gs</code> holds the script, then <b>Save</b>.", "Reload the sheet tab and wait a few seconds."] },
+  { at: "Extension popup or dashboard", msg: "Status shows Not Live", why: "Not connected yet, or the last request failed. After a failure the tooltip on the status shows the reason.", fix: ["Open the popup and read the line under <b>Connect</b>.", "Use <b>Change URL / token</b> to reconnect."] },
+  { at: "Apps Script, after editing", msg: "My change to Code.gs has no effect", why: "A deployment keeps running the version it was created with.", fix: ["<b>Deploy &gt; Manage deployments</b>, click the pencil, set <b>Version: New version</b>, click <b>Deploy</b>. The URL stays the same."] }
+];
+
+var KEY = "tappedin-guide-v1";
+var state = { tab: "admin", done: {} };
+try { var saved = JSON.parse(localStorage.getItem(KEY) || "{}"); if (saved && saved.done) state.done = saved.done; } catch (e) {}
+function persist() { try { localStorage.setItem(KEY, JSON.stringify({ done: state.done })); } catch (e) {} }
+
+var $ = function (id) { return document.getElementById(id); };
+var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function toast(t) {
+  var el = $("toast"); el.textContent = t; el.hidden = false;
+  clearTimeout(toast.t); toast.t = setTimeout(function () { el.hidden = true; }, 1600);
+}
+function fallbackCopy(text) {
+  var ta = document.createElement("textarea");
+  ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select();
+  var ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+  document.body.removeChild(ta); return ok;
+}
+function copyText(text, label) {
+  var done = function (ok) { toast(ok ? "Copied: " + label : "Copy blocked. Open the code box and press Ctrl+C."); };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallbackCopy(text)); });
+  } else { done(fallbackCopy(text)); }
+}
+
+function stepsFor(tab) { return STEPS[tab] || []; }
+function countDone(tab) { return stepsFor(tab).filter(function (s) { return state.done[s.id]; }).length; }
+
+function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+function stepHTML(s, i) {
+  var h = '<article class="step" id="s-' + s.id + '" data-done="' + (!!state.done[s.id]) + '">';
+  h += '<div class="step-head"><span class="num">' + (i + 1) + '</span><div><h3>' + s.title + '</h3><span class="where">' + s.where + '</span></div>';
+  h += '<button class="done-btn" type="button" data-done="' + s.id + '" aria-pressed="' + (!!state.done[s.id]) + '">' + (state.done[s.id] ? "Done" : "Mark done") + '</button></div>';
+  h += '<ol class="do">' + s.do.map(function (d) { return "<li>" + d + "</li>"; }).join("") + "</ol>";
+  if (s.copy) h += '<div class="copies">' + s.copy.map(function (k) { return '<button class="btn" type="button" data-copy="' + k + '">' + COPY[k].label + "</button>"; }).join("") + "</div>";
+  if (s.code) h += '<details class="code"><summary>View ' + (s.code === "gs" ? "Code.gs" : "appsscript.json") + '</summary><pre>' + esc(FILES[s.code]) + "</pre></details>";
+  if (s.widget === "urlcheck") h += '<div class="checker"><label for="url-in">Check your Web App URL</label><input id="url-in" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec"><ul class="checks" id="url-out" aria-live="polite"></ul><p class="verdict" id="url-verdict"></p></div>';
+  h += '<div class="note see"><b>You should see</b><span>' + s.see + "</span></div>";
+  h += '<div class="note watch"><b>Watch out</b><span>' + s.watch + "</span></div>";
+  return h + "</article>";
+}
+
+function renderSteps() {
+  var steps = stepsFor(state.tab);
+  var intro = state.tab === "admin"
+    ? "Do these once. Steps 1 to 5 create the shared files, steps 6 and 7 get the tool to the team."
+    : state.tab === "install"
+    ? "Every BD does this on their own computer, in Chrome. It takes about 3 minutes and does not need the Google Sheet. Connect to your sheet afterwards in the BD track."
+    : "Do these on your own Google account. Each BD gets their own sheet, script, URL and token.";
+  var h = '<p class="intro">' + intro + "</p>" + steps.map(stepHTML).join("");
+  if (state.tab === "bd") {
+    h += '<section class="safe"><h3>Keep it safe</h3><ul><li>The Web App URL plus the secret token can read and write your sheet. Treat the pair like a password.</li><li>The script can only reach your own sheet and the Manager Sheet you allowed. It cannot create sheets or open other files in your Drive.</li><li>If either value leaks, or you leave the team, run <b>TappedIn &gt; Regenerate token</b> and reconnect.</li></ul></section>';
+  }
+  $("content").innerHTML = h;
+  bindUrlCheck();
+}
+
+function renderRail() {
+  var steps = stepsFor(state.tab);
+  var rail = $("rail");
+  if (!steps.length) { rail.innerHTML = ""; return; }
+  var firstOpen = -1;
+  steps.forEach(function (s, i) { if (firstOpen < 0 && !state.done[s.id]) firstOpen = i; });
+  rail.innerHTML = "<h2>" + (state.tab === "admin" ? "Admin steps" : state.tab === "install" ? "Install steps" : "BD steps") + "</h2>" + steps.map(function (s, i) {
+    var cls = (state.done[s.id] ? "done" : "") + (i === firstOpen ? " now" : "");
+    return '<a href="#s-' + s.id + '" data-jump="' + s.id + '" class="' + cls + '"><span class="dot">' + (state.done[s.id] ? "&#10003;" : (i + 1)) + "</span><span>" + s.title + "</span></a>";
+  }).join("");
+}
+
+var fixGroup = "All";
+function grpOf(at) {
+  if (/^Chrome/.test(at)) return "Chrome install";
+  if (/popup|Dashboard/i.test(at)) return "Popup and dashboard";
+  return "Sheet and script";
+}
+function renderFix(q) {
+  var needle = (q || "").toLowerCase().trim();
+  var groups = ["All", "Popup and dashboard", "Sheet and script", "Chrome install"];
+  var list = FIXES.filter(function (f) {
+    if (fixGroup !== "All" && grpOf(f.at) !== fixGroup) return false;
+    if (!needle) return true;
+    return (f.msg + " " + f.why + " " + f.at + " " + f.fix.join(" ")).toLowerCase().indexOf(needle) !== -1;
+  });
+  var open = needle && list.length <= 3;
+  var h = '<div class="fixbar"><p class="intro">Type a few words from the message you see, such as <i>sign-in</i>, <i>token</i> or <i>Sheet1</i>. Tap a message to see the fix.</p>';
+  h += '<input class="search" id="fix-q" type="search" placeholder="Search messages and fixes" aria-label="Search errors" value="' + esc(q || "") + '">';
+  h += '<div class="chips" role="group" aria-label="Where do you see the error">' + groups.map(function (g) {
+    return '<button type="button" class="chip" data-grp="' + g + '" aria-pressed="' + (g === fixGroup) + '">' + g + "</button>";
+  }).join("") + "</div></div>";
+  h += list.length ? list.map(function (f) {
+    return '<details class="fix"' + (open ? " open" : "") + '><summary><span class="at">' + f.at + '</span><span class="msg">' + esc(f.msg) + '</span></summary><div class="body"><p class="why">' + f.why + "</p><ul>" + f.fix.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul></div></details>";
+  }).join("") : '<p class="empty">Nothing matches. Try one word from the message, or check the exact text in the popup or dialog.</p>';
+  $("content").innerHTML = h;
+  $("fix-count").textContent = list.length + " of " + FIXES.length + " shown";
+  var inp = $("fix-q");
+  inp.addEventListener("input", function () {
+    var pos = inp.selectionStart; renderFix(inp.value);
+    var n = $("fix-q"); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {}
+  });
+  Array.prototype.forEach.call(document.querySelectorAll(".chip"), function (b) {
+    b.addEventListener("click", function () { fixGroup = b.getAttribute("data-grp"); renderFix($("fix-q").value); });
+  });
+}
+
+function updateProgress() {
+  ["admin", "bd", "install"].forEach(function (t) {
+    var tab = $("tab-" + t), total = stepsFor(t).length, d = countDone(t);
+    tab.querySelector(".bar > i").style.width = (total ? (d / total) * 100 : 0) + "%";
+    tab.querySelector(".t-count").textContent = d + " of " + total + " steps done";
+  });
+  var mini = $("mini");
+  if (state.tab === "fix") { mini.style.display = "none"; return; }
+  mini.style.display = "";
+  var t = state.tab, total = stepsFor(t).length, d = countDone(t);
+  $("mini-label").textContent = t === "admin" ? "Admin track" : t === "install" ? "Install track" : "BD track";
+  $("mini-count").textContent = d + " of " + total + " steps done";
+  $("mini-bar").style.width = (total ? (d / total) * 100 : 0) + "%";
+}
+
+function render() {
+  ["admin", "bd", "install", "fix"].forEach(function (t) { $("tab-" + t).setAttribute("aria-selected", String(t === state.tab)); });
+  $("content").setAttribute("aria-labelledby", "tab-" + state.tab);
+  var lay = document.querySelector(".layout");
+  if (lay) lay.classList.toggle("solo", state.tab === "fix");
+  if (state.tab === "fix") { $("rail").innerHTML = ""; $("rail").style.display = "none"; renderFix(""); }
+  else { $("rail").style.display = ""; renderSteps(); renderRail(); }
+  updateProgress();
+}
+
+function setTab(t, pushHash) {
+  state.tab = t;
+  if (pushHash) { try { history.replaceState(null, "", "#" + t); } catch (e) {} }
+  render();
+}
+
+function checkUrl(v) {
+  v = (v || "").trim();
+  var out = [];
+  var add = function (kind, text) { out.push({ k: kind, t: text }); };
+  if (!v) return { items: [], verdict: "" };
+  var okStart = /^https:\/\/script\.google\.com\//.test(v);
+  add(okStart ? "ok" : "bad", okStart ? "Starts with https://script.google.com/" : "Must start with https://script.google.com/");
+  var macros = /\/macros\/s\/[A-Za-z0-9_-]{20,}/.test(v);
+  add(macros ? "ok" : "bad", macros ? "Contains /macros/s/ and a long deployment ID" : "Missing /macros/s/ followed by a long deployment ID");
+  var exec = /\/exec$/.test(v);
+  var dev = /\/dev(\?.*)?$/.test(v);
+  add(exec ? "ok" : "bad", exec ? "Ends with /exec" : (dev ? "Ends with /dev. That is the test URL and only works for you" : "Must end with /exec, with nothing after it"));
+  var dom = /script\.google\.com\/(a\/(?:macros\/)?[^\/]+)\//.test(v);
+  if (dom) add("meh", "Contains a company-domain path (/a/…). Test it in Incognito. If it does not say “TappedIn proxy is running.”, redeploy with Anyone");
+  var space = /\s/.test(v);
+  if (space) add("bad", "Contains a space or line break. Paste it again");
+  var bad = out.some(function (o) { return o.k === "bad"; });
+  return { items: out, verdict: bad ? "Not ready. Fix the red items." : "Looks right. Now open it in Incognito to confirm." };
+}
+function bindUrlCheck() {
+  var inp = $("url-in"); if (!inp) return;
+  var run = function () {
+    var r = checkUrl(inp.value);
+    var icon = { ok: "✓", bad: "✕", meh: "!" };
+    $("url-out").innerHTML = r.items.map(function (o) { return '<li class="' + o.k + '"><span>' + icon[o.k] + "</span><span>" + esc(o.t) + "</span></li>"; }).join("");
+    $("url-verdict").textContent = r.verdict;
+  };
+  inp.addEventListener("input", run);
+}
+
+document.addEventListener("click", function (e) {
+  var t = e.target.closest("[data-tab],[data-done],[data-copy],[data-jump]");
+  if (!t) return;
+  if (t.hasAttribute("data-tab")) { setTab(t.getAttribute("data-tab"), true); return; }
+  if (t.hasAttribute("data-copy")) { var c = COPY[t.getAttribute("data-copy")]; copyText(c.text, c.label.replace(/^Copy /, "")); return; }
+  if (t.hasAttribute("data-jump")) {
+    e.preventDefault();
+    var el = $("s-" + t.getAttribute("data-jump"));
+    if (el) el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    return;
+  }
+  if (t.hasAttribute("data-done")) {
+    var id = t.getAttribute("data-done");
+    var wasDone = !!state.done[id];
+    if (wasDone) delete state.done[id]; else state.done[id] = true;
+    persist();
+    var y = window.scrollY;
+    renderSteps(); renderRail(); updateProgress();
+    window.scrollTo(0, y);
+    if (!wasDone) {
+      var steps = stepsFor(state.tab), idx = steps.findIndex(function (s) { return s.id === id; });
+      var next = steps[idx + 1];
+      if (next) { var n = $("s-" + next.id); if (n) n.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }); }
+    }
+  }
+});
+
+$("reset").addEventListener("click", function () {
+  state.done = {}; persist(); render(); toast("Ticks cleared");
+});
+
+(function init() {
+  var h = (location.hash || "").replace("#", "");
+  if (h === "bd" || h === "fix" || h === "admin" || h === "install") state.tab = h;
+  render();
+})();
+window.addEventListener("hashchange", function () {
+  var h = (location.hash || "").replace("#", "");
+  if (h === "bd" || h === "fix" || h === "admin" || h === "install") { state.tab = h; render(); }
+});
+</script>

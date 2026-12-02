@@ -1,0 +1,97 @@
+-- Phase 2b — Master Data / Company first model
+-- Seller Name is unique → one Company ID. Master Data stores each uploaded property row.
+
+CREATE TABLE IF NOT EXISTS companies (
+  id                    VARCHAR(64) PRIMARY KEY,
+  seller_name           VARCHAR(255) NOT NULL UNIQUE,
+  inventory_type        VARCHAR(64) NULL,
+  app_type              VARCHAR(32) NULL,
+  gam_partner           VARCHAR(128) NULL,
+  publisher_country     VARCHAR(80) NULL,
+  developer_company_url VARCHAR(512) NULL,
+  app_website           VARCHAR(512) NULL,
+  tier                  VARCHAR(32) NULL,
+  category              VARCHAR(120) NULL,
+  channel               ENUM('Inbound','Outbound') NULL COMMENT 'Set when engaging client → can convert to Lead',
+  status                VARCHAR(64) NOT NULL DEFAULT 'Active',
+  lead_id               VARCHAR(64) NULL,
+  notes                 TEXT NULL,
+  created_by_id         VARCHAR(64) NULL,
+  created_by_name       VARCHAR(120) NULL,
+  created_at            DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at            DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_companies_channel (channel),
+  INDEX idx_companies_status (status),
+  -- Every one of these backs a "Rows per page"-scale list/facet query
+  -- (Company List filters, its facet dropdowns, Strategy's filter engine) —
+  -- without an index each is a full-table scan, which gets materially worse
+  -- as Master Data uploads grow this table into the hundreds of thousands
+  -- of rows.
+  INDEX idx_companies_inventory_type (inventory_type),
+  INDEX idx_companies_app_type (app_type),
+  INDEX idx_companies_country (publisher_country),
+  INDEX idx_companies_category (category),
+  INDEX idx_companies_tier (tier),
+  INDEX idx_companies_gam_partner (gam_partner)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS master_data (
+  id                        VARCHAR(64) PRIMARY KEY,
+  company_id                VARCHAR(64) NOT NULL,
+  date_of_lead_provided     DATE NULL,
+  lead_assigned_by          VARCHAR(120) NULL,
+  provided_to               VARCHAR(120) NULL,
+  seller_name               VARCHAR(255) NOT NULL,
+  inventory_type            VARCHAR(64) NULL,
+  app_type                  VARCHAR(32) NULL,
+  gam_partner               VARCHAR(128) NULL,
+  domain_bundle_id          VARCHAR(255) NULL,
+  app_name                  VARCHAR(255) NULL,
+  app_website               VARCHAR(512) NULL,
+  ads_txt_url               VARCHAR(512) NULL,
+  developer_company_url     VARCHAR(512) NULL,
+  publisher_country         VARCHAR(80) NULL,
+  dau                       VARCHAR(64) NULL,
+  mau                       VARCHAR(64) NULL,
+  last_30_days_downloads    VARCHAR(64) NULL,
+  mediation                 VARCHAR(120) NULL,
+  sdk_adapters              VARCHAR(160) NULL,
+  top_3_countries           VARCHAR(255) NULL,
+  in_app_purchase           VARCHAR(16) NULL,
+  contains_ads              VARCHAR(16) NULL,
+  category                  VARCHAR(120) NULL,
+  active_status             VARCHAR(64) NULL,
+  installs                  VARCHAR(64) NULL,
+  tier                      VARCHAR(32) NULL,
+  rating                    VARCHAR(32) NULL,
+  reviews                   VARCHAR(64) NULL,
+  content_rating            VARCHAR(64) NULL,
+  using_gam                 VARCHAR(32) NULL,
+  upload_batch_id           VARCHAR(64) NULL,
+  created_by_id             VARCHAR(64) NULL,
+  created_by_name           VARCHAR(120) NULL,
+  created_at                DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at                DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_md_company (company_id),
+  INDEX idx_md_seller (seller_name),
+  INDEX idx_md_batch (upload_batch_id),
+  -- Same reasoning as companies' facet indexes above — these back Master
+  -- Data's own list filters/facets and are unindexed full-table DISTINCT
+  -- scans otherwise.
+  INDEX idx_md_inventory_type (inventory_type),
+  INDEX idx_md_app_type (app_type),
+  INDEX idx_md_country (publisher_country),
+  INDEX idx_md_tier (tier),
+  INDEX idx_md_mediation (mediation),
+  INDEX idx_md_gam_partner (gam_partner),
+  INDEX idx_md_category (category),
+  INDEX idx_md_active_status (active_status),
+  INDEX idx_md_in_app_purchase (in_app_purchase),
+  INDEX idx_md_contains_ads (contains_ads),
+  INDEX idx_md_using_gam (using_gam),
+  INDEX idx_md_lead_assigned_by (lead_assigned_by),
+  INDEX idx_md_app_name (app_name(191)),
+  INDEX idx_md_domain_bundle_id (domain_bundle_id(191)),
+  INDEX idx_md_developer_company_url (developer_company_url(191)),
+  CONSTRAINT fk_md_company FOREIGN KEY (company_id) REFERENCES companies(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
