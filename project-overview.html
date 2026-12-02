@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TapMind CRM – Project Map</title>
+<style>
+:root{--bg:#0f1115;--panel:#181b22;--panel2:#1f232c;--line:#2c313c;--text:#e8eaf0;--muted:#9aa3b2;--accent:#ff7a1a;--blue:#4c9aff;--green:#3ecf8e;--purple:#a78bfa;--red:#f87171;--yellow:#fbbf24}
+:root[data-theme=light]{--bg:#f5f6f8;--panel:#fff;--panel2:#f0f2f5;--line:#dde1e8;--text:#1b1e25;--muted:#5d6675}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,Segoe UI,Roboto,sans-serif}
+header{padding:28px 24px 8px;max-width:1200px;margin:auto;display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+h1{margin:0;font-size:26px}h1 span{color:var(--accent)}
+.sub{color:var(--muted);margin-top:4px;max-width:720px}
+button.theme{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+nav{max-width:1200px;margin:16px auto 0;padding:0 24px;display:flex;gap:6px;flex-wrap:wrap;position:sticky;top:0;background:var(--bg);z-index:5;padding-top:8px;padding-bottom:8px}
+nav button{background:var(--panel);color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:7px 15px;cursor:pointer;font-size:14px}
+nav button.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+main{max-width:1200px;margin:auto;padding:12px 24px 60px}
+section{display:none}section.on{display:block}
+h2{margin:18px 0 6px;font-size:20px}h3{margin:0 0 6px;font-size:16px}
+p.lead{color:var(--muted);margin:0 0 16px;max-width:820px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card p{margin:0;color:var(--muted);font-size:14px}
+.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;background:var(--panel2);color:var(--muted);border:1px solid var(--line);margin:2px 4px 2px 0}
+.tag.core{color:var(--blue)}.tag.pipeline{color:var(--accent)}.tag.admin{color:var(--purple)}.tag.bi{color:var(--green)}
+code{background:var(--panel2);padding:1px 6px;border-radius:5px;font-size:12.5px;font-family:Consolas,monospace}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0}
+.node{background:var(--panel);border:2px solid var(--accent);border-radius:10px;padding:10px 14px;font-weight:600;cursor:pointer;transition:.15s}
+.node:hover,.node.sel{background:var(--accent);color:#fff}
+.arrow{color:var(--muted);font-size:20px}
+.detail{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:14px 18px;min-height:90px}
+.detail ul{margin:6px 0 0;padding-left:18px;color:var(--muted)}
+.layers{display:flex;flex-direction:column;gap:8px;max-width:760px}
+.layer{border-radius:10px;padding:12px 16px;border:1px solid var(--line);background:var(--panel)}
+.layer b{display:block}.layer small{color:var(--muted)}
+.dn{text-align:center;color:var(--muted);font-size:13px}
+.two{display:grid;gap:16px;grid-template-columns:1fr 1fr}
+@media(max-width:800px){.two{grid-template-columns:1fr}}
+input.search{width:100%;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--text);margin-bottom:12px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+td,th{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600}
+.m{font-weight:700;font-family:Consolas,monospace;font-size:12px}
+.GET{color:var(--green)}.POST{color:var(--blue)}.PUT,.PATCH{color:var(--yellow)}.DELETE{color:var(--red)}
+.tbl{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13.5px}
+.tbl b{color:var(--accent)}.tbl span{color:var(--muted);font-size:12.5px;display:block}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;overflow:auto;font-size:13px}
+svg text{fill:var(--text);font-family:system-ui,sans-serif;font-size:13px}
+svg .box{fill:var(--panel);stroke:var(--line)}
+svg .acc{stroke:var(--accent);fill:var(--panel)}
+svg line,svg path.ln{stroke:var(--muted);fill:none}
+.warn{border-left-color:var(--yellow)}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1><span>TapMind</span> CRM — Project Map</h1>
+    <div class="sub">Internal CRM for BD, SD and Account Management teams to run the publisher/client lifecycle. Two apps in one repo: a Vite + React frontend and an Express + MySQL API.</div>
+  </div>
+  <button class="theme" id="theme">☀/☾ Theme</button>
+</header>
+<nav id="tabs"></nav>
+<main>
+
+<!-- OVERVIEW -->
+<section id="overview" data-title="Overview">
+  <h2>What it is</h2>
+  <p class="lead">TapMind monetizes apps and websites through ad mediation. This CRM is how the internal sales teams find those publishers, engage them, close them, and hand them to account management. It is internal-only and deliberately scoped: no campaigns, quotes, tickets or forecasting.</p>
+  <div class="grid">
+    <div class="card"><h3>Frontend</h3><p>React 18, React Router 6, Tailwind 3, Vite 5, lucide icons. Dev server on <code>:4001</code>, proxies <code>/api</code> to the backend.</p></div>
+    <div class="card"><h3>Backend</h3><p>Node + Express 4, <code>mysql2</code> with raw parameterized SQL (no ORM), JWT auth, nodemailer, xlsx for Excel parsing, otplib for 2FA. Runs on <code>:4000</code>.</p></div>
+    <div class="card"><h3>Database</h3><p>MySQL / MariaDB, 27 tables. No migration framework: idempotent SQL files plus an <code>alters</code> array in <code>initDb.js</code>.</p></div>
+    <div class="card"><h3>Teams served</h3><p>Business Development (BD), Sales Development (SD), Account Management (AM), BD Ops, plus Root / Super admins.</p></div>
+    <div class="card"><h3>Not in scope</h3><p>Campaigns, Products, Quotes, Cases/Tickets, Forecasting. Do not add unless asked.</p></div>
+    <div class="card"><h3>Migration status</h3><p>Moved from a localStorage prototype to a real API. Only the Email-thread logging on Deals still uses localStorage (<code>activityService</code>, <code>communicationService</code>).</p></div>
+  </div>
+  <h2>Repo layout</h2>
+  <div class="two">
+<pre>crm-app/
+├─ src/                 React frontend
+│  ├─ App.jsx           route table
+│  ├─ api/client.js     all HTTP calls
+│  ├─ context/          Auth, Theme, Toast
+│  ├─ constants/        modules.js, options.js
+│  ├─ components/       ui kit + shared widgets
+│  ├─ modules/&lt;name&gt;/   List / Detail / Form
+│  └─ pages/            Login, Dashboard, ...
+├─ server/              Express API
+│  └─ src/
+│     ├─ index.js       entrypoint
+│     ├─ routes/        one flat router
+│     ├─ controllers/   18 domain files
+│     ├─ middleware/    auth, errors, rate limit
+│     ├─ services/      bulk upload, POC, ingest
+│     ├─ utils/         mail, totp, password...
+│     ├─ sql/           schema*.sql
+│     └─ seed/          initDb, seed
+├─ docs/                API integration guides
+├─ CLAUDE.md            precise dev rules
+└─ PROJECT_DOCUMENTATION.md  narrative tour</pre>
+<pre>Commands
+  npm run dev            Vite on :4001
+  npm run build          production build → dist/
+  npm run server:install install backend deps
+  npm run server:init    create DB + schema
+  npm run server:seed    seed org + demo data
+  npm run server:dev     API on :4000 (watch)
+
+Env (server/.env)
+  DB_*        required
+  JWT_SECRET  required
+  SMTP_*      optional (falls back to
+              "show link in UI")
+  APP_URL     used in email links
+
+No test suite, no linter.
+Check: node --check file.js / npm run build</pre>
+  </div>
+</section>
+
+<!-- LIFECYCLE -->
+<section id="lifecycle" data-title="Business Flow">
+  <h2>The lifecycle (click a step)</h2>
+  <p class="lead">Everything in the app hangs off this spine. Each step is a module with its own list, detail and form pages.</p>
+  <div class="flow" id="flow"></div>
+  <div class="detail" id="flowDetail"></div>
+  <h2>Automations worth knowing</h2>
+  <div class="grid">
+    <div class="card"><h3>Deal → Won</h3><p>Moving a deal to Won auto-creates a Live Account if none exists. Lives in <code>dealsController.updateDeal</code>, not the frontend.</p></div>
+    <div class="card"><h3>Upload roll-up</h3><p>Each Master Data row is one publisher property. Rows roll up into one Company per unique Seller Name.</p></div>
+    <div class="card"><h3>POC distribution</h3><p>A quota-based job (<code>distributionService</code>) delivers companies to SD reps on a set frequency, with email logs.</p></div>
+    <div class="card"><h3>Website intake</h3><p>Public site forms hit <code>/public/*</code> (API-key protected, rate-limited) and land as Website Leads, Newsletter sign-ups, Publisher Referrals.</p></div>
+  </div>
+</section>
+
+<!-- ARCHITECTURE -->
+<section id="arch" data-title="Architecture">
+  <h2>How a request flows</h2>
+  <p class="lead">The browser only talks to <code>/api</code>. Vite proxies that to Express in dev (target is the IPv6 loopback <code>[::1]:4000</code> on purpose).</p>
+  <svg viewBox="0 0 1100 250" width="100%" role="img" aria-label="Request flow">
+    <rect class="box" x="10" y="80" width="150" height="80" rx="10"/><text x="85" y="115" text-anchor="middle">Browser</text><text x="85" y="135" text-anchor="middle" opacity=".6">React SPA</text>
+    <rect class="box" x="210" y="80" width="150" height="80" rx="10"/><text x="285" y="115" text-anchor="middle">api/client.js</text><text x="285" y="135" text-anchor="middle" opacity=".6">fetch + JWT</text>
+    <rect class="box" x="410" y="80" width="130" height="80" rx="10"/><text x="475" y="115" text-anchor="middle">Vite proxy</text><text x="475" y="135" text-anchor="middle" opacity=".6">:4001 → :4000</text>
+    <rect class="acc" x="590" y="20" width="200" height="200" rx="10"/><text x="690" y="45" text-anchor="middle" font-weight="700">Express API</text>
+    <text x="690" y="80" text-anchor="middle">authRequired (JWT)</text>
+    <text x="690" y="110" text-anchor="middle">can(user, module, action)</text>
+    <text x="690" y="140" text-anchor="middle">controller (asyncHandler)</text>
+    <text x="690" y="170" text-anchor="middle">services / utils</text>
+    <text x="690" y="200" text-anchor="middle">errorHandler</text>
+    <rect class="box" x="850" y="40" width="120" height="70" rx="10"/><text x="910" y="80" text-anchor="middle">MySQL</text>
+    <rect class="box" x="850" y="140" width="120" height="70" rx="10"/><text x="910" y="170" text-anchor="middle">SMTP</text><text x="910" y="190" text-anchor="middle" opacity=".6">optional</text>
+    <line x1="160" y1="120" x2="210" y2="120"/><line x1="360" y1="120" x2="410" y2="120"/><line x1="540" y1="120" x2="590" y2="120"/>
+    <line x1="790" y1="75" x2="850" y2="75"/><line x1="790" y1="175" x2="850" y2="175"/>
+  </svg>
+  <div class="two">
+    <div>
+      <h2>Backend layers</h2>
+      <div class="layers">
+        <div class="layer"><b>routes/index.js</b><small>One flat router. Every endpoint is mounted here; no per-module router files.</small></div>
+        <div class="dn">↓</div>
+        <div class="layer"><b>middleware</b><small>auth.js (JWT + RBAC), publicApiAuth.js (website key), rateLimiter.js, errorHandler.js</small></div>
+        <div class="dn">↓</div>
+        <div class="layer"><b>controllers/*.js</b><small>accounts, auth, contacts, dashboard, deals, insertionOrders, leads, liveAccounts, master, masterLog, meetings, pipeline, poc, public, strategy, teams, tools, users</small></div>
+        <div class="dn">↓</div>
+        <div class="layer"><b>services + utils</b><small>bulkUpload, contactBulkUpload, companyEnrichment, distribution, pocDelivery, websiteIngest; mail, emailTemplate, totp, password, activityLog, pagination, ist (timezone)</small></div>
+        <div class="dn">↓</div>
+        <div class="layer"><b>config/db.js</b><small>mysql2 pool, named placeholders, dateStrings, query() helper</small></div>
+      </div>
+    </div>
+    <div>
+      <h2>Frontend layers</h2>
+      <div class="layers">
+        <div class="layer"><b>App.jsx</b><small>Route table, each route wrapped in ProtectedRoute</small></div>
+        <div class="dn">↓</div>
+        <div class="layer"><b>ProtectedRoute + context</b><small>Auth guard and per-module privilege check. AuthContext exposes can().</small></div>
+        <div class="dn">↓</div>
+        <div class="layer"><b>modules/&lt;entity&gt;</b><small>List.jsx, Detail.jsx, Form.jsx (+ DealKanban, CalendarGrid)</small></div>
+        <div class="dn">↓</div>
+        <div class="layer"><b>components/</b><small>ui/* kit (Button, Table, Modal...), plus ListPageHeader, TableToolbar, RelatedList, ActivityTimeline, AssignDialog, Can</small></div>
+        <div class="dn">↓</div>
+        <div class="layer"><b>api/client.js</b><small>The only file that knows the HTTP shape. One *Api object per module.</small></div>
+      </div>
+    </div>
+  </div>
+  <h2>UI conventions</h2>
+  <div class="detail"><ul>
+    <li><code>TableToolbar</code> (search + column picker) sits in a Card directly above the Table. <code>ListPageHeader</code> (title, Add button, Filters) is for page-level actions. Keep them separate.</li>
+    <li>Emails all go through <code>utils/emailTemplate.js</code>. Add new templates there, not inline.</li>
+    <li>Backend changes: restart only the Node API, never the user's Vite server.</li>
+  </ul></div>
+</section>
+
+<!-- MODULES -->
+<section id="modules" data-title="Modules">
+  <h2>Modules and sidebar</h2>
+  <p class="lead">Defined once in <code>src/constants/modules.js</code> (<code>APP_MODULES</code>). Privileges are View / Create / Edit / Delete per module, where "crud: false" modules only have View.</p>
+  <div class="grid" id="modGrid"></div>
+  <h2>Detail-page hub</h2>
+  <p class="lead">Detail pages are relationship-first. An Account page lists its Contacts, Deals, Meetings, Live Account and Insertion Orders, with an activity timeline and notes.</p>
+</section>
+
+<!-- DATA -->
+<section id="data" data-title="Database">
+  <h2>Tables (27)</h2>
+  <p class="lead">Grouped by purpose. Records link to each other by id. Every change is also written to <code>activities</code>, which feeds both the per-record timeline and the Root-only Master Log.</p>
+  <div id="tables"></div>
+  <h2>Core relationships</h2>
+  <svg viewBox="0 0 1100 260" width="100%" role="img" aria-label="Entity relationships">
+    <g id="er"></g>
+  </svg>
+  <div class="detail warn"><b>Master Data is immutable by design.</b> PUT / PATCH / DELETE on <code>/master-data</code> always return 403. That is intentional, not a bug.</div>
+  <h2>Schema changes</h2>
+  <div class="detail"><ul><li>Fresh installs: add to <code>server/src/sql/*.sql</code>.</li><li>Existing installs: add to the <code>alters</code> array in <code>seed/initDb.js</code> (it has a try/catch fallback because some MySQL/MariaDB versions reject <code>ADD COLUMN IF NOT EXISTS</code>).</li><li>Apply with <code>npm run server:init</code>.</li></ul></div>
+</section>
+
+<!-- API -->
+<section id="api" data-title="API">
+  <h2>Endpoint explorer</h2>
+  <p class="lead">Taken from <code>server/src/routes/index.js</code>. All are under <code>/api</code>. Everything except <code>/health</code>, <code>/auth/login</code> style routes and <code>/public/*</code> requires a JWT.</p>
+  <input class="search" id="apiSearch" placeholder="Filter, e.g. leads, POST, 2fa ...">
+  <div class="card" style="overflow:auto"><table id="apiTable"></table></div>
+</section>
+
+<!-- SECURITY -->
+<section id="security" data-title="Auth & Access">
+  <h2>Authentication and RBAC</h2>
+  <div class="grid">
+    <div class="card"><h3>JWT sessions</h3><p><code>signToken</code> issues the token. <code>authRequired</code> reloads the user and role from the DB on every request, so privilege changes apply immediately.</p></div>
+    <div class="card"><h3>Privileges</h3><p><code>role.privileges[module][action]</code> stored as JSON. <code>can(user, module, action)</code> on the backend and <code>AuthContext.can()</code> on the frontend read the same shape.</p></div>
+    <div class="card"><h3>Root and Super</h3><p><code>isRoot</code> bypasses all checks. <code>isSuper</code> is a tier above: only a Super User can create or delete Root users, and Super Users cannot be deleted.</p></div>
+    <div class="card"><h3>Two-factor (TOTP)</h3><p>Setup with QR code, verify, backup codes, recovery, and admin-managed 2FA users. Secrets encrypted via <code>totpCrypto</code>. Login lockout in <code>loginLockout</code>.</p></div>
+    <div class="card"><h3>Password flows</h3><p>1) Admin creates user: temp password, forced reset. 2) Admin sends reset link. 3) Self-service forgot password (always returns a generic message). Policy: 8+ chars, upper, lower, digit, special.</p></div>
+    <div class="card"><h3>Public API</h3><p><code>publicApiAuth</code> guards <code>/public/*</code> website endpoints, plus rate limiting. See <code>docs/Website-API-Integration-Guide.md</code>.</p></div>
+  </div>
+  <h2>Keep in sync</h2>
+  <div class="detail warn">When adding a module, add its key to <code>APP_MODULES</code> on the frontend and make the matching <code>can()</code> checks in the backend controller and route.</div>
+</section>
+
+<!-- FILES -->
+<section id="extras" data-title="Extras & Gotchas">
+  <h2>Supporting pieces</h2>
+  <div class="grid">
+    <div class="card"><h3>Strategies</h3><p>Saved filters over Companies. Preview, then download as CSV. <code>strategy_company_claims</code> prevents the same company being claimed twice.</p></div>
+    <div class="card"><h3>POC Delivery</h3><p>Roster of SD reps with delivery frequency. <code>/poc/run-distribution</code> assigns companies and logs emails and deliveries.</p></div>
+    <div class="card"><h3>TappedIn extension</h3><p>Downloadable browser extension (<code>/tools/tappedin-extension</code>) with a setup guide, download logging.</p></div>
+    <div class="card"><h3>Bulk upload</h3><p>Excel parsing for Master Data, Contacts, and Companies, with templates and <code>upload_batches</code> tracking.</p></div>
+    <div class="card"><h3>docs/</h3><p>Website API integration guide and several Word quick-references / integration plans (multiple versions).</p></div>
+    <div class="card"><h3>Stale items</h3><p><code>README.md</code> still describes the old localStorage Phase 1. Trust <code>CLAUDE.md</code> and <code>PROJECT_DOCUMENTATION.md</code> instead. <code>server/.env</code> and <code>backend.log</code> exist locally and should never be committed.</p></div>
+  </div>
+</section>
+</main>
+
+<script>
+const $=s=>document.querySelector(s);
+// theme
+const root=document.documentElement;
+try{root.dataset.theme=localStorage.getItem('t')||'dark'}catch(e){root.dataset.theme='dark'}
+$('#theme').onclick=()=>{root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('t',root.dataset.theme)}catch(e){}};
+// tabs
+const secs=[...document.querySelectorAll('section')];
+const nav=$('#tabs');
+function show(id){secs.forEach(s=>s.classList.toggle('on',s.id===id));[...nav.children].forEach(b=>b.classList.toggle('on',b.dataset.id===id));location.hash=id}
+secs.forEach(s=>{const b=document.createElement('button');b.textContent=s.dataset.title;b.dataset.id=s.id;b.onclick=()=>show(s.id);nav.append(b)});
+show(secs.find(s=>s.id===location.hash.slice(1))?.id||'overview');
+
+// lifecycle
+const steps=[
+ ['Master Data','Raw bulk-uploaded rows, one per publisher property (app, site). Immutable once uploaded.',['Excel bulk upload with template','Tracked in upload_batches','Read-only: edit/delete return 403','Facets + export']],
+ ['Company','One Company per unique Seller Name, aggregated across its property rows.',['Auto-created by upload roll-up','Can also be created or bulk-created / bulk-updated','Enrichment via companyEnrichment service','Add a channel, add contacts, convert to Lead']],
+ ['Lead','A company BD has decided to engage.',['Created via POST /companies/:id/convert-lead or directly','Notes, assignment to owners','Convert to Account via /leads/:id/convert-account']],
+ ['Account','The formal publisher / client record. The hub for related data.',['Shows contacts, deals, meetings, live account, IOs','Assignable','Convert to Deal via /accounts/:id/convert-deal']],
+ ['Deal + IO','Commercial opportunity with stages (table + kanban). An Insertion Order is created alongside.',['Stage changes logged to activity','Email thread logging (still localStorage)','Moving to Won auto-creates a Live Account']],
+ ['Live Account','Account actively monetizing with TapMind, handed to AM.',['Created automatically on Deal Won','Can also be created manually','Detail / edit / delete']]
+];
+const flow=$('#flow'),fd=$('#flowDetail');
+steps.forEach((s,i)=>{if(i){const a=document.createElement('span');a.className='arrow';a.textContent='→';flow.append(a)}
+ const n=document.createElement('div');n.className='node';n.textContent=s[0];n.onclick=()=>pick(i);flow.append(n)});
+function pick(i){[...flow.querySelectorAll('.node')].forEach((n,j)=>n.classList.toggle('sel',i===j));
+ fd.innerHTML='<h3>'+steps[i][0]+'</h3>'+steps[i][1]+'<ul>'+steps[i][2].map(x=>'<li>'+x+'</li>').join('')+'</ul>'}
+pick(0);
+
+// modules
+const mods=[
+['Dashboard','/dashboard','core','Pipeline summary, upcoming meetings, recent activity'],
+['Master Data','/master-data','core','Bulk-uploaded property rows, read-only'],
+['Company','/companies','core','Rolled-up publishers, facets, export, convert to lead'],
+['Strategy','/strategies','core','Saved company filters exported as CSV'],
+['Contacts','/contacts','core','People, bulk upload, assignment'],
+['Leads','/leads','pipeline','Engaged companies, notes, convert to account'],
+['Accounts','/accounts','pipeline','Formal publisher record, relationship hub'],
+['Deals','/deals','pipeline','Table + Kanban, stage tracking, Won automation'],
+['Meetings','/meetings','pipeline','Calendar grid, notes, multiple assignees'],
+['Live Accounts','/live-accounts','pipeline','Actively monetizing accounts'],
+['Insertion Orders','/insertion-orders','pipeline','Orders linked to deals'],
+['Access Management','/access','admin','Roles, Users, Teams, 2FA admin'],
+['Master Log','/master-log','admin','Root-only global audit trail'],
+['Website Leads','/website-inquiries','admin','Public form inquiries, convertible to leads'],
+['Newsletter / Referrals','/newsletter-subscribers','admin','Sign-ups and publisher referrals (gated by masterLog)'],
+['POC Roster','/poc-delivery','bi','Quota-based company delivery to SD reps'],
+['Security','/security','core','Personal 2FA and password settings']
+];
+$('#modGrid').innerHTML=mods.map(m=>`<div class="card"><h3>${m[0]}</h3><span class="tag ${m[2]}">${m[2]}</span><code>${m[1]}</code><p style="margin-top:6px">${m[3]}</p></div>`).join('');
+
+// tables
+const tg={
+'Access & org':[['roles','privileges JSON per role'],['users','login, role, must_reset_password, reset token, 2FA'],['teams','team structure']],
+'Pipeline':[['leads',''],['lead_notes',''],['contacts',''],['accounts',''],['deals',''],['meetings',''],['meeting_notes',''],['meeting_assignees','many-to-many'],['insertion_orders',''],['live_accounts','']],
+'Company data':[['master_data','raw property rows'],['upload_batches','bulk upload tracking'],['companies','rolled-up publishers'],['strategies','saved filters'],['strategy_company_claims','who claimed which company']],
+'POC / distribution':[['poc_settings','per-user frequency'],['poc_company_deliveries',''],['poc_email_logs',''],['distribution_logs','']],
+'Website intake':[['website_inquiries',''],['newsletter_subscribers',''],['publisher_referrals','']],
+'Cross-cutting':[['activities','audit trail for all modules'],['email_threads','emails logged on deals']]
+};
+$('#tables').innerHTML=Object.entries(tg).map(([g,t])=>`<h3 style="margin-top:14px">${g}</h3><div class="grid">${t.map(x=>`<div class="tbl"><b>${x[0]}</b><span>${x[1]||'&nbsp;'}</span></div>`).join('')}</div>`).join('');
+
+// ER
+const er=[['master_data',20,20],['companies',200,20],['leads',380,20],['accounts',560,20],['deals',740,20],['live_accounts',920,20],
+ ['contacts',380,120],['meetings',560,120],['insertion_orders',740,120],['activities',560,210]];
+const pos={};let h='';
+er.forEach(([n,x,y])=>{pos[n]=[x+70,y+20];h+=`<rect class="acc" x="${x}" y="${y}" width="140" height="40" rx="8"/><text x="${x+70}" y="${y+25}" text-anchor="middle">${n}</text>`});
+const ed=[['master_data','companies'],['companies','leads'],['leads','accounts'],['accounts','deals'],['deals','live_accounts'],['accounts','contacts'],['accounts','meetings'],['deals','insertion_orders'],['leads','contacts']];
+ed.forEach(([a,b])=>{h+=`<line x1="${pos[a][0]+(pos[b][1]===pos[a][1]?70:0)}" y1="${pos[a][1]+(pos[b][1]>pos[a][1]?20:0)}" x2="${pos[b][0]-(pos[b][1]===pos[a][1]?70:0)}" y2="${pos[b][1]-(pos[b][1]>pos[a][1]?20:0)}"/>`});
+h+=`<text x="720" y="235" opacity=".6">every module writes to activities</text>`;
+document.getElementById('er').innerHTML=h;
+
+// API
+const api=`get /health
+post /auth/login
+post /auth/logout
+get /auth/me
+put /auth/me/password
+post /auth/forgot-password
+post /auth/reset-password
+post /auth/2fa/setup
+post /auth/2fa/verify
+post /auth/2fa/recover
+get /auth/me/2fa
+post /auth/me/2fa/disable
+get /auth/admin/2fa-users
+post /public/website-leads
+post /public/newsletter-subscribe
+post /public/newsletter-unsubscribe
+post /public/publisher-referral
+get /website-inquiries
+post /website-inquiries/convert
+get /newsletter-subscribers
+get /publisher-referrals
+get /tools/tappedin-extension
+get /dashboard
+get /master-log
+get /master-data
+post /master-data/bulk-upload
+post /master-data/export
+put /master-data/:id
+delete /master-data/:id
+get /companies
+post /companies
+get /companies/:id
+post /companies/bulk-create
+post /companies/bulk-update
+post /companies/:id/convert-lead
+post /companies/:companyId/contacts
+delete /companies/:id
+get /strategies
+post /strategies/preview
+post /strategies
+post /strategies/:id/download
+get /contacts
+post /contacts
+post /contacts/bulk-upload
+put /contacts/:id
+post /contacts/:id/assign
+get /leads
+post /leads
+put /leads/:id
+post /leads/:id/assign
+post /leads/:id/convert-account
+post /leads/:id/notes
+get /accounts
+post /accounts
+post /accounts/:id/convert-deal
+get /deals
+post /deals
+put /deals/:id
+post /deals/:id/assign
+get /meetings
+post /meetings
+post /meetings/:id/notes
+get /live-accounts
+post /live-accounts
+get /insertion-orders
+post /insertion-orders
+get /users
+post /users
+post /users/:id/reset-link
+get /roles
+post /roles
+get /teams
+post /teams
+get /poc/roster
+put /poc/:userId/frequency
+post /poc/run-distribution
+get /poc/logs`.split('\n').map(l=>l.split(' '));
+function draw(q){q=q.toLowerCase();$('#apiTable').innerHTML='<tr><th>Method</th><th>Path</th></tr>'+api.filter(([m,p])=>(m+' '+p).includes(q)).map(([m,p])=>`<tr><td class="m ${m.toUpperCase()}">${m.toUpperCase()}</td><td><code>/api${p}</code></td></tr>`).join('')}
+draw('');$('#apiSearch').oninput=e=>draw(e.target.value);
+</script>
+</body>
+</html>

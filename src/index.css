@@ -1,0 +1,65 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Self-hosted (not Google Fonts CDN) — a corporate/network font block would
+   otherwise silently fall back to the system font with no visible error,
+   which is indistinguishable from "the CSS change didn't apply" at a glance.
+   Bundled through Vite like any other asset, so it's always reachable. */
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('./assets/fonts/archivo-variable.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Space Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./assets/fonts/space-mono-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Space Mono';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./assets/fonts/space-mono-700.woff2') format('woff2');
+}
+
+html, body, #root { height: 100%; }
+body { @apply bg-ink-50 text-ink-900 antialiased dark:bg-ink-950 dark:text-ink-50; font-feature-settings: 'cv02','cv03','cv04','cv11'; }
+
+/* Avoid a light flash on load — index.html sets the .dark class before
+   React mounts, but this covers the sliver of time before styles apply. */
+html.dark { background-color: #000000; }
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #c7cddb; border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background: #a9b1c4; }
+html.dark ::-webkit-scrollbar-thumb { background: #3a4050; }
+html.dark ::-webkit-scrollbar-thumb:hover { background: #525c74; }
+
+/* Native date/time inputs default to a black calendar/clock icon, which is
+   invisible against our dark-mode backgrounds — color-scheme tells the
+   browser to render its built-in form controls (including that icon) in a
+   palette matching the current theme instead. */
+input[type='date'], input[type='time'], input[type='datetime-local'] { color-scheme: light; }
+html.dark input[type='date'], html.dark input[type='time'], html.dark input[type='datetime-local'] { color-scheme: dark; }
+
+.focus-ring { @apply outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-ink-950; }
+
+@layer components {
+  .input-base {
+    @apply h-10 w-full rounded border border-ink-200 bg-white px-3 text-sm text-ink-900 placeholder:text-ink-400 transition-colors focus-ring dark:border-white/10 dark:bg-ink-900 dark:text-white dark:placeholder:text-ink-500 dark:focus:border-brand-500;
+  }
+  /* Matches the login/2FA flow's field labels exactly: small, uppercase,
+     .2em-tracked, monospace — applied via this one shared class so every
+     form field in the app picks it up automatically. */
+  .label-base {
+    @apply mb-1.5 block font-secondary text-[10.5px] font-semibold uppercase tracking-[0.2em] text-ink-500 dark:text-ink-400;
+  }
+}
+
