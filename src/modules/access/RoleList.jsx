@@ -13,7 +13,6 @@ import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import Pagination from '../../components/ui/Pagination'
 import RoleForm from './RoleForm'
 import { APP_MODULES } from '../../constants/modules'
-import FormattedText from '../../components/ui/FormattedText'
 
 export default function RoleList() {
   const { can } = useAuth()
@@ -86,7 +85,7 @@ export default function RoleList() {
     { key: 'name', header: 'Role', render: (r) => (
       <div>
         <p className="font-semibold text-ink-900 dark:text-white">{r.name}</p>
-        {r.description ? <FormattedText className="text-xs text-ink-400" text={r.description} /> : <p className="text-xs text-ink-400">—</p>}
+        <p className="text-xs text-ink-400">{r.description || '—'}</p>
       </div>
     ) },
     { key: 'access', header: 'Access', render: (r) => enabledSummary(r.privileges) },

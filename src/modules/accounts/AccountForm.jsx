@@ -90,7 +90,7 @@ export default function AccountForm({ open, onClose, onSubmit, initial, user }) 
         <FormField label="Website"><Input value={form.website} onChange={set('website')} placeholder="https://…" /></FormField>
 
         {form.status === 'Lost' && (
-          <FormField label="Lost Reason" className="sm:col-span-2"><Textarea rows={3} value={form.lostReason} onChange={set('lostReason')} /></FormField>
+          <FormField label="Lost Reason" className="sm:col-span-2"><Input value={form.lostReason} onChange={set('lostReason')} /></FormField>
         )}
 
         <FormField label="Primary Lead Contact">

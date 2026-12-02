@@ -22,14 +22,13 @@ export async function verifyTotpToken(token, secret) {
 
 export async function buildQrCodeDataUrl(email, secret) {
   const uri = await generateURI({ secret, label: email, issuer: ISSUER })
-  // Standard black-on-white: camera QR scanners are tuned and tested against
-  // this almost exclusively, so it decodes far more reliably in practice
-  // than a stylized brand-color render, even one that passes contrast math.
-  // Generated at the exact size it's displayed at (220, see Login.jsx) so
-  // the browser never has to rescale it and risk softening/aliasing modules.
+  // Branded to match the dark/orange login theme — orange (#FF6A1F) modules
+  // on a near-black background still has enough contrast to scan reliably
+  // (comfortably above the ~3:1 ratio most QR readers tolerate), unlike a
+  // literal black-on-white render which would clash with the page.
   return QRCode.toDataURL(uri, {
-    width: 220,
+    width: 320,
     margin: 1,
-    color: { dark: '#000000', light: '#FFFFFF' },
+    color: { dark: '#FF6A1F', light: '#0B0B0B' },
   })
 }

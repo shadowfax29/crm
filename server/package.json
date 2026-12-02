@@ -8,9 +8,7 @@
     "start": "node src/index.js",
     "db:init": "node src/seed/initDb.js",
     "db:seed": "node src/seed/seed.js",
-    "db:perf": "node src/seed/perfMigration.js",
-    "db:indexes": "node src/seed/perfMigration.js",
-    "security:revoke-default-passwords": "node src/seed/revokeDefaultPasswords.js"
+    "db:demo": "node src/seed/demoData.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

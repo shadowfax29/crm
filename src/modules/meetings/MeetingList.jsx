@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import TableLoadingBar from '../../components/TableLoadingBar'
 import { useNavigate } from 'react-router-dom'
-import { Eye, Trash2, Plus, CalendarDays, Table2, CalendarClock, XCircle } from 'lucide-react'
+import { Eye, Trash2, Plus, CalendarDays, Table2 } from 'lucide-react'
 import { meetingApi } from '../../api/client'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
@@ -14,7 +14,6 @@ import Badge from '../../components/ui/Badge'
 import Button from '../../components/ui/Button'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import MeetingForm from './MeetingForm'
-import { RescheduleMeetingModal, CancelMeetingDialog, canRescheduleMeeting, canCancelMeeting } from './MeetingActionDialogs'
 import CalendarGrid from '../calendar/CalendarGrid'
 import { formatDateTime } from '../../utils/date'
 import { MEETING_STATUSES, MEETING_TYPES, MEETING_VARIANTS } from '../../constants/options'
@@ -59,9 +58,6 @@ export default function MeetingList() {
   }
 
   useEffect(() => { load(1).catch(() => {}) }, [status, meetingType, meetingVariant])
-
-  const [rescheduleTarget, setRescheduleTarget] = useState(null)
-  const [cancelTarget, setCancelTarget] = useState(null)
 
   const handleCreate = async (data, opts = {}) => {
     try {
@@ -109,15 +105,9 @@ export default function MeetingList() {
     { key: 'status', header: 'Status', render: (r) => <Badge>{r.status}</Badge> },
     { key: 'actions', header: 'Action', render: (r) => (
       <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-        <button title="View" onClick={() => navigate(`/meetings/${r.id}`)} className="rounded-md p-1.5 text-ink-400 dark:text-ink-500 hover:bg-ink-100 dark:hover:bg-ink-800 hover:text-brand-600 dark:hover:text-brand-400"><Eye size={15} /></button>
-        {can('meetings', 'edit') && canRescheduleMeeting(r) && (
-        <button title="Reschedule" onClick={() => setRescheduleTarget(r)} className="rounded-md p-1.5 text-ink-400 dark:text-ink-500 hover:bg-ink-100 dark:hover:bg-ink-800 hover:text-brand-600 dark:hover:text-brand-400"><CalendarClock size={15} /></button>
-        )}
-        {can('meetings', 'edit') && canCancelMeeting(r) && (
-        <button title="Cancel meeting" onClick={() => setCancelTarget(r)} className="rounded-md p-1.5 text-ink-400 dark:text-ink-500 hover:bg-amber-50 dark:hover:bg-amber-500/15 hover:text-amber-600 dark:hover:text-amber-400"><XCircle size={15} /></button>
-        )}
+        <button onClick={() => navigate(`/meetings/${r.id}`)} className="rounded-md p-1.5 text-ink-400 dark:text-ink-500 hover:bg-ink-100 dark:hover:bg-ink-800 hover:text-brand-600 dark:hover:text-brand-400"><Eye size={15} /></button>
         {can('meetings', 'delete') && (
-        <button title="Delete" onClick={() => setDeleteTarget(r)} className="rounded-md p-1.5 text-ink-400 dark:text-ink-500 hover:bg-rose-50 dark:hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-400"><Trash2 size={15} /></button>
+        <button onClick={() => setDeleteTarget(r)} className="rounded-md p-1.5 text-ink-400 dark:text-ink-500 hover:bg-rose-50 dark:hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-400"><Trash2 size={15} /></button>
         )}
       </div>
     ) },
@@ -167,8 +157,6 @@ export default function MeetingList() {
       )}
 
       <MeetingForm open={formOpen} onClose={() => setFormOpen(false)} onSubmit={handleCreate} user={user} />
-      <RescheduleMeetingModal open={!!rescheduleTarget} meeting={rescheduleTarget} onClose={() => setRescheduleTarget(null)} onDone={() => load(page)} />
-      <CancelMeetingDialog open={!!cancelTarget} meeting={cancelTarget} onClose={() => setCancelTarget(null)} onDone={() => load(page)} onReschedule={(m) => setRescheduleTarget(m)} />
       <ConfirmDialog open={!!deleteTarget} onClose={() => setDeleteTarget(null)} onConfirm={handleDelete} title="Delete this meeting?" description={`"${deleteTarget?.title}" will be permanently removed.`} />
     </div>
   )

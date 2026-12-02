@@ -23,8 +23,6 @@ export default function MasterLogList() {
   const toast = useToast()
   const [rows, setRows] = useState([])
   const [total, setTotal] = useState(0)
-  // Server sends totalEstimated when an exact count over a huge filter was too slow.
-  const [totalEstimated, setTotalEstimated] = useState(false)
   const [page, setPage] = useState(1)
   const [pageCount, setPageCount] = useState(1)
   const [pageSize, setPageSize] = useState(10)
@@ -54,7 +52,6 @@ export default function MasterLogList() {
       const res = await masterLogApi.list(params)
       setRows(res.data || [])
       setTotal(res.total || 0)
-      setTotalEstimated(!!res.totalEstimated)
       setPageCount(res.pageCount || 1)
       setPage(res.page || p)
       if (res.pageSize) setPageSize(res.pageSize)
@@ -111,7 +108,7 @@ export default function MasterLogList() {
       header: 'Detail',
       render: (r) => (
         <div className="max-w-md">
-          <p className="whitespace-pre-wrap break-words text-sm text-ink-700 dark:text-ink-200">{r.detail || "—"}</p>
+          <p className="text-sm text-ink-700 dark:text-ink-200">{r.detail || '—'}</p>
           {r.record_label && (
             <p className="text-[11px] text-ink-400">{r.record_label} · {r.record_id}</p>
           )}
@@ -168,7 +165,7 @@ export default function MasterLogList() {
         <TableToolbar search={search} onSearch={setSearch} onApply={() => load(1)} />
         <TableLoadingBar loading={loading} />
         <Table columns={columns} data={rows} emptyTitle="No activity logged yet" fixedHeight visibleRows={10} />
-        <Pagination page={page} pageCount={pageCount} total={total} estimated={totalEstimated} pageSize={pageSize} onChange={(p) => load(p)} onPageSizeChange={(size) => { setPageSize(size); load(1, size) }} />
+        <Pagination page={page} pageCount={pageCount} total={total} pageSize={pageSize} onChange={(p) => load(p)} onPageSizeChange={(size) => { setPageSize(size); load(1, size) }} />
       </Card>
     </div>
   )

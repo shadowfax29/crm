@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-r
 // server/src/utils/pagination.js) was raised to match.
 export const PAGE_SIZE_OPTIONS = [10, 20, 50, 100, 500, 1000, 2000, 5000]
 
-export default function Pagination({ page, pageCount, onChange, total, pageSize, onPageSizeChange, estimated = false }) {
+export default function Pagination({ page, pageCount, onChange, total, pageSize, onPageSizeChange }) {
   if (!total || total < 1) return null
   const safePageCount = Math.max(1, pageCount || 1)
   const from = (page - 1) * pageSize + 1
@@ -17,7 +17,7 @@ export default function Pagination({ page, pageCount, onChange, total, pageSize,
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ink-100 dark:border-white/10 px-5 py-3">
       <div className="flex items-center gap-3">
         <p className="text-xs text-ink-500 dark:text-ink-400">
-          Showing <span className="font-medium text-ink-700 dark:text-ink-200">{from}–{to}</span> of <span className="font-medium text-ink-700 dark:text-ink-200">{estimated ? 'many' : total}</span>
+          Showing <span className="font-medium text-ink-700 dark:text-ink-200">{from}–{to}</span> of <span className="font-medium text-ink-700 dark:text-ink-200">{total}</span>
         </p>
         {onPageSizeChange && (
           <label className="flex items-center gap-1.5 text-xs text-ink-500 dark:text-ink-400">

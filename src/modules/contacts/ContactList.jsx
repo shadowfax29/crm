@@ -52,8 +52,6 @@ export default function ContactList() {
   const navigate = useNavigate()
   const [rows, setRows] = useState([])
   const [total, setTotal] = useState(0)
-  // Server sends totalEstimated when an exact count over a huge filter was too slow.
-  const [totalEstimated, setTotalEstimated] = useState(false)
   const [page, setPage] = useState(1)
   const [pageCount, setPageCount] = useState(1)
   const [pageSize, setPageSize] = useState(10)
@@ -152,7 +150,6 @@ export default function ContactList() {
       const res = await contactApi.list(params)
       setRows(res.data || [])
       setTotal(res.total || 0)
-      setTotalEstimated(!!res.totalEstimated)
       setPageCount(res.pageCount || 1)
       setPage(res.page || p)
       if (res.pageSize) setPageSize(res.pageSize)
@@ -275,7 +272,7 @@ export default function ContactList() {
         />
         <TableLoadingBar loading={loading} />
         <Table columns={visibleColumns} data={rows} onRowClick={(r) => navigate(`/contacts/${r.id}`)} emptyTitle="No contacts yet" fixedHeight visibleRows={10} />
-        <Pagination page={page} pageCount={pageCount} total={total} estimated={totalEstimated} pageSize={pageSize} onChange={(p) => load(p).catch((e) => toast.error(e.message))} onPageSizeChange={(size) => { setPageSize(size); load(1, size).catch((e) => toast.error(e.message)) }} />
+        <Pagination page={page} pageCount={pageCount} total={total} pageSize={pageSize} onChange={(p) => load(p).catch((e) => toast.error(e.message))} onPageSizeChange={(size) => { setPageSize(size); load(1, size).catch((e) => toast.error(e.message)) }} />
       </Card>
 
       <Modal

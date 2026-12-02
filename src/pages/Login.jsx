@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { Eye, EyeOff, ArrowRight, CheckCircle2 } from 'lucide-react'
+import { Eye, EyeOff, ArrowRight, Sparkles, CheckCircle2 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { authApi } from '../api/client'
 import { firstAllowedPath } from '../constants/modules'
@@ -136,6 +136,7 @@ function BrandMark({ height = 30 }) {
   )
 }
 
+const TEAM_ORDER = ['Root', 'BA', 'POC', 'Outreach', 'Calling', 'SD', 'AM']
 
 export default function Login() {
   useAuthFonts()
@@ -150,6 +151,10 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [demoUsers, setDemoUsers] = useState([])
+  const [demoPassword, setDemoPassword] = useState('tapmind123')
+  const [apiHint, setApiHint] = useState('')
+  const [showDemo, setShowDemo] = useState(false)
   const [forgotEmail, setForgotEmail] = useState('')
   const [forgotLoading, setForgotLoading] = useState(false)
 
@@ -185,6 +190,19 @@ export default function Login() {
     onResize()
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
+  }, [])
+
+  useEffect(() => {
+    authApi.demoUsers()
+      .then((res) => {
+        setDemoUsers(res.users || [])
+        if (res.password) setDemoPassword(res.password)
+        setApiHint('')
+      })
+      .catch((err) => {
+        setDemoUsers([])
+        setApiHint(err.message || 'Cannot load demo accounts — API unreachable.')
+      })
   }, [])
 
   useEffect(() => () => { if (lockTimer.current) clearInterval(lockTimer.current) }, [])
@@ -377,6 +395,14 @@ export default function Login() {
     }
   }
 
+  const quickFill = (u) => {
+    setEmail(u.email)
+    setPassword(demoPassword)
+    setError('')
+    setShowDemo(false)
+  }
+
+  const grouped = TEAM_ORDER.map((team) => ({ team, users: demoUsers.filter((u) => u.team === team) })).filter((g) => g.users.length)
 
   const inputStyle = {
     width: '100%', boxSizing: 'border-box', height: 52, padding: '0 16px', background: FIELD_BG,
@@ -477,6 +503,31 @@ export default function Login() {
               Sign in <ArrowRight size={16} style={{ marginLeft: 2 }} />
             </PrimaryButton>
 
+            <div onClick={() => setShowDemo((v) => !v)} style={{ marginTop: 24, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, fontFamily: FONT_MONO, fontSize: 11, letterSpacing: '.14em', color: DIM, cursor: 'pointer' }}>
+              <Sparkles size={12} /> {showDemo ? '[ HIDE DEMO ACCOUNTS ]' : '[ … USE A DEMO ACCOUNT ]'}
+            </div>
+
+            {showDemo && (
+              <div style={{ marginTop: 16, padding: 16, border: `1px solid ${BORDER}`, background: FIELD_BG }}>
+                {apiHint && <p style={{ margin: '0 0 10px', fontFamily: FONT_MONO, fontSize: 11, color: RED }}>{apiHint}</p>}
+                {!apiHint && !grouped.length && <p style={{ margin: 0, fontFamily: FONT_MONO, fontSize: 11, color: DIM }}>Loading demo accounts…</p>}
+                {!apiHint && grouped.length > 0 && (
+                  <p style={{ margin: '0 0 10px', fontFamily: FONT_MONO, fontSize: 10.5, color: DIM }}>Password for every demo user: <span style={{ color: TEXT }}>{demoPassword}</span></p>
+                )}
+                <div style={{ maxHeight: 200, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {grouped.map((g) => (
+                    <div key={g.team}>
+                      <p style={{ margin: '0 0 6px', fontFamily: FONT_MONO, fontSize: 9.5, letterSpacing: '.16em', color: DIM }}>{g.team}</p>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                        {g.users.map((u) => (
+                          <button key={u.id} type="button" onClick={() => quickFill(u)} style={{ border: `1px solid ${BORDER}`, background: 'transparent', color: TEXT, fontFamily: FONT_MONO, fontSize: 10.5, letterSpacing: '.06em', padding: '5px 9px', cursor: 'pointer' }}>{u.name}</button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -546,9 +597,9 @@ export default function Login() {
             <p style={{ margin: '0 0 30px', fontSize: 14.5, color: MUTED, lineHeight: 1.6 }}>Scan this QR code with Google Authenticator, then enter the 6-digit code it shows.</p>
 
             <div style={{ border: `1px solid ${BORDER}`, background: FIELD_BG, padding: '26px 26px 22px' }}>
-              <div style={{ width: 220, height: 220, margin: '0 auto', background: '#fff', border: `1px solid ${BORDER}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <div style={{ width: 220, height: 220, margin: '0 auto', background: FIELD_BG, border: `1px solid ${BORDER}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 {qrCodeDataUrl
-                  ? <img src={qrCodeDataUrl} alt="Scan with Google Authenticator" style={{ width: 220, height: 220, display: 'block' }} />
+                  ? <img src={qrCodeDataUrl} alt="Scan with Google Authenticator" style={{ width: 220, height: 220, display: 'block', imageRendering: 'pixelated' }} />
                   : <span style={{ width: 14, height: 14, border: '2px solid rgba(255,106,31,.35)', borderTopColor: ORANGE, borderRadius: '50%', animation: 'tmSpin .7s linear infinite' }} />}
               </div>
               <div style={{ marginTop: 20, borderTop: `1px solid rgba(255,255,255,.1)`, paddingTop: 16, textAlign: 'center' }}>

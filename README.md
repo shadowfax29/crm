@@ -1,4 +1,4 @@
-# TapMind CRM — Internal Publisher/Client Relationship CRM
+# TapMind CRM — Internal Publisher/Client Relationship CRM (Phase 1)
 
 A production-style internal CRM for Business Development, Sales Development, and Account
 Management teams to track the full publisher/client lifecycle:
@@ -14,68 +14,27 @@ Phase 1 data layer behind a swappable service layer (see Architecture below).
 
 ## Getting started
 
-Frontend: React 18 + Vite + Tailwind (this folder). Backend: Node.js + Express + MariaDB/MySQL (`server/`).
-Requires **Node.js 18+** and **MariaDB 10.6+ (or MySQL 8)**.
-
-### 1. Install
-
 ```bash
-npm install                 # frontend
-npm install --prefix server # backend
+npm install
+npm run dev       # http://localhost:5173
 ```
 
-### 2. Configure the backend
+**Demo login** — any of these (password for all: `tapmind123`):
+
+| Name | Email | Role |
+|---|---|---|
+| Samarth Rao | samarth@tapmind.com | Account Manager |
+| Priya Nair | priya@tapmind.com | BD Team Representative |
+| Arjun Mehta | arjun@tapmind.com | SD Team Manager |
+| Kavya Iyer | kavya@tapmind.com | TAM Representative |
+| Rahul Shah | rahul@tapmind.com | Account Management Representative |
+
+The login screen has one-click "Use" buttons for each demo account.
 
 ```bash
-cp server/.env.example server/.env
+npm run build      # production build → dist/
+npm run preview    # preview the production build
 ```
-
-Fill in `server/.env` — at minimum `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `JWT_SECRET`,
-`TOTP_ENC_KEY` (any long random strings for the last two). Everything else is optional.
-
-### 3. Create the database
-
-```bash
-npm run server:init                    # creates the database + all tables
-npm run server:seed                    # optional: demo roles/teams/users
-npm run db:perf --prefix server        # indexes, full-text search, filter/summary tables
-```
-
-All three are safe to re-run. `db:perf` matters once data is large (hundreds of thousands of
-rows+); the app works without it but uses slower queries until it has run. On a big existing
-database run it outside working hours — building the full-text indexes pauses writes to
-`master_data` / `activities` for a few minutes.
-
-### 4. Run
-
-Development (hot reload):
-
-```bash
-npm run server:dev   # API on PORT from server/.env (e.g. 4012)
-npm run dev          # UI on http://localhost:4011, proxies /api to the API
-```
-
-Production:
-
-```bash
-npm run build                 # → dist/
-npm start --prefix server     # API
-npm run preview               # serves dist/ on :4011 with the /api proxy
-```
-
-With pm2 (what the server uses):
-
-```bash
-pm2 start npm --name CRM-BE --cwd server -- start
-pm2 start npm --name CRM-FE -- run preview
-pm2 save
-```
-
-After changing frontend code in production: `npm run build && pm2 restart CRM-FE`.
-After changing backend code: `pm2 restart CRM-BE`.
-
-If the API runs somewhere other than `127.0.0.1:4012`, start the UI with
-`API_TARGET=http://host:port npm run dev` (or `npm run preview`).
 
 ---
 

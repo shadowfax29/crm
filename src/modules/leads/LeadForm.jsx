@@ -210,7 +210,7 @@ export default function LeadForm({ open, onClose, onSubmit }) {
         </FormField>
 
         <FormField label="Context / Description" className="sm:col-span-2" hint="The context or conversation the BDR had with the publisher to get the meeting">
-          <Textarea rows={5} value={form.comment} onChange={set('comment')} placeholder="e.g. Spoke with their Head of Monetization at a conference, they're open to testing a new mediation partner…" />
+          <Textarea rows={3} value={form.comment} onChange={set('comment')} placeholder="e.g. Spoke with their Head of Monetization at a conference, they're open to testing a new mediation partner…" />
         </FormField>
       </form>
     </Modal>

@@ -15,7 +15,6 @@ import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import LiveAccountForm from './LiveAccountForm'
 import NotFound from '../../pages/NotFound'
 import { formatDate } from '../../utils/date'
-import FormattedText from '../../components/ui/FormattedText'
 
 export default function LiveAccountDetail() {
   const { id } = useParams()
@@ -94,7 +93,7 @@ export default function LiveAccountDetail() {
               {liveAccount.notes && (
                 <div className="mt-4 border-t border-ink-100 dark:border-white/10 pt-4">
                   <p className="text-xs font-semibold uppercase tracking-wide text-ink-400 dark:text-ink-500">Notes</p>
-                  <FormattedText className="mt-1 text-sm text-ink-700 dark:text-ink-200" text={liveAccount.notes} />
+                  <p className="mt-1 text-sm text-ink-700 dark:text-ink-200">{liveAccount.notes}</p>
                 </div>
               )}
             </CardBody>

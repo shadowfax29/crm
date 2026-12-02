@@ -1,14 +1,10 @@
 import multer from 'multer'
 import XLSX from 'xlsx'
 import { query } from '../config/db.js'
-import { cached } from '../utils/cache.js'
-import { cachedCount } from '../utils/cachedCount.js'
-import { searchCondition } from '../utils/search.js'
-import { ensureSchemaFeatures } from '../utils/schemaFeatures.js'
 import { asyncHandler } from '../middleware/errorHandler.js'
 import { can } from '../middleware/auth.js'
 import { newId } from '../utils/id.js'
-import { parsePagination, paginationMeta, pageMeta } from '../utils/pagination.js'
+import { parsePagination, paginationMeta } from '../utils/pagination.js'
 import { parseContactWorkbook, insertContactsBulk, CONTACT_TEMPLATE_HEADERS } from '../services/contactBulkUploadService.js'
 import { buildErrorCsv } from '../utils/errorReport.js'
 
@@ -120,23 +116,19 @@ export const listContacts = asyncHandler(async (req, res) => {
     params.inventoryType = inventoryType
   }
   if (q) {
-    await ensureSchemaFeatures()
-    // Contact's own fields via its full-text index, plus contacts whose
-    // company name matches (resolved once via the companies index).
-    const contactSide = searchCondition({
-      index: 'ft_contacts_search',
-      matchCols: 'ct.first_name, ct.last_name, ct.email, ct.contact_no, ct.designation, ct.linkedin_id',
-      likeCols: ['ct.first_name', 'ct.last_name', 'ct.email', 'ct.contact_no', 'ct.designation', 'ct.linkedin_id'],
-      q, params, key: 'q',
-    })
-    const companySide = searchCondition({
-      index: 'ft_companies_search', matchCols: 'c2.seller_name, c2.id, c2.category',
-      likeCols: ['c2.seller_name'], q, params, key: 'qc',
-    })
-    where += ` AND (${contactSide} OR ct.company_id IN (SELECT c2.id FROM companies c2 WHERE ${companySide}))`
+    where += ` AND (
+      ct.first_name LIKE :q OR ct.last_name LIKE :q OR ct.email LIKE :q
+      OR ct.contact_no LIKE :q OR ct.designation LIKE :q
+      OR c.seller_name LIKE :q OR ct.linkedin_id LIKE :q
+    )`
+    params.q = `%${q}%`
   }
 
-  const total = await cachedCount('contacts', `SELECT COUNT(*) AS total FROM contacts ct LEFT JOIN companies c ON c.id = ct.company_id ${where}`, params)
+  const countRows = await query(
+    `SELECT COUNT(*) AS total FROM contacts ct LEFT JOIN companies c ON c.id = ct.company_id ${where}`,
+    params
+  )
+  const total = countRows[0]?.total || 0
 
   const rows = await query(
     `SELECT ct.*,
@@ -146,17 +138,15 @@ export const listContacts = asyncHandler(async (req, res) => {
       c.channel AS company_channel,
       c.status AS company_status,
       c.tier AS company_tier
-    FROM (
-      SELECT ct.id FROM contacts ct LEFT JOIN companies c ON c.id = ct.company_id
-      ${where} ORDER BY ct.updated_at DESC LIMIT ${pageSize} OFFSET ${offset}
-    ) page
-    JOIN contacts ct ON ct.id = page.id
+    FROM contacts ct
     LEFT JOIN companies c ON c.id = ct.company_id
-    ORDER BY ct.updated_at DESC`,
+    ${where}
+    ORDER BY ct.updated_at DESC
+    LIMIT ${pageSize} OFFSET ${offset}`,
     params
   )
 
-  const facets = await cached('facets:contacts', 10 * 60 * 1000, async () => ({
+  const facets = {
     categories: ['Qualified', 'Generic'],
     countries: (await query(
       `SELECT DISTINCT poc_country AS v FROM contacts WHERE poc_country IS NOT NULL AND poc_country <> '' AND poc_country <> 'NA' ORDER BY v`
@@ -166,9 +156,9 @@ export const listContacts = asyncHandler(async (req, res) => {
        JOIN companies c ON c.id = ct.company_id
        WHERE c.inventory_type IS NOT NULL AND c.inventory_type <> '' ORDER BY v`
     )).map((r) => r.v),
-  }))
+  }
 
-  res.json({ data: rows, facets, ...pageMeta(total, page, pageSize, offset, rows.length) })
+  res.json({ data: rows, facets, ...paginationMeta(total, page, pageSize) })
 })
 
 export const createContact = asyncHandler(async (req, res) => {

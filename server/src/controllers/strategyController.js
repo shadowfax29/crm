@@ -5,13 +5,6 @@ import { newId } from '../utils/id.js'
 import { parsePagination, paginationMeta } from '../utils/pagination.js'
 import { todayIST, weekdayIST, remainingWorkingDaysThisWeekIST, nextMondayIST, mondayOfWeek } from '../utils/ist.js'
 import { splitDistinctValues, NUMERIC_FILTER_COLUMNS, numericOperatorClause, findTop10Request } from './masterController.js'
-import { cached, invalidate, mapLimit } from '../utils/cache.js'
-import { searchCondition } from '../utils/search.js'
-import { ensureSchemaFeatures } from '../utils/schemaFeatures.js'
-import { facetStoreReady, readFacet, syncFacets } from '../services/facetStore.js'
-
-const FACET_TTL_MS = 10 * 60 * 1000
-const FACET_CONCURRENCY = 3
 
 const DAILY_COUNT = 120
 const WEEKLY_MULTIPLIER = 5
@@ -117,36 +110,27 @@ function buildCompanyFilterWhere(filters = {}, currentUserId = null) {
     params.claimUid = currentUserId
   }
 
-  // Same search scope as Company module — each side resolved once via its
-  // full-text index (see utils/search.js), not a per-company EXISTS scan.
+  // Same search scope as Company module
   if (filters.q) {
-    const q = filters.q
-    const companySide = searchCondition({
-      index: 'ft_companies_search', matchCols: 'c.seller_name, c.id, c.category',
-      likeCols: ['c.seller_name', 'c.id', 'c.category'], q, params, key: 'qc',
-    })
-    const contactSide = searchCondition({
-      index: 'ft_contacts_search',
-      matchCols: 'ct.first_name, ct.last_name, ct.email, ct.contact_no, ct.designation, ct.linkedin_id',
-      likeCols: ['ct.first_name', 'ct.last_name', 'ct.email', 'ct.contact_no'], q, params, key: 'qct',
-    })
-    const propertySide = searchCondition({
-      index: 'ft_md_search',
-      matchCols: 'm.seller_name, m.app_name, m.domain_bundle_id, m.company_id, m.category, m.gam_partner',
-      likeCols: ['m.app_name', 'm.domain_bundle_id'], q, params, key: 'qm',
-    })
     parts.push(`(
-      ${companySide}
-      OR c.id IN (SELECT ct.company_id FROM contacts ct WHERE ${contactSide})
-      OR c.id IN (SELECT m.company_id FROM master_data m WHERE ${propertySide})
+      c.seller_name LIKE :q OR c.id LIKE :q OR c.category LIKE :q
+      OR EXISTS (
+        SELECT 1 FROM contacts ct WHERE ct.company_id = c.id
+          AND (ct.first_name LIKE :q OR ct.last_name LIKE :q OR ct.email LIKE :q OR ct.contact_no LIKE :q)
+      )
+      OR EXISTS (
+        SELECT 1 FROM master_data m WHERE m.company_id = c.id
+          AND (m.app_name LIKE :q OR m.domain_bundle_id LIKE :q)
+      )
     )`)
+    params.q = `%${filters.q}%`
   }
   if (filters.contact) {
-    parts.push(`c.id IN (SELECT ct.company_id FROM contacts ct WHERE ${searchCondition({
-      index: 'ft_contacts_search',
-      matchCols: 'ct.first_name, ct.last_name, ct.email, ct.contact_no, ct.designation, ct.linkedin_id',
-      likeCols: ['ct.first_name', 'ct.last_name', 'ct.email', 'ct.contact_no'], q: filters.contact, params, key: 'contact',
-    })})`)
+    parts.push(`EXISTS (
+      SELECT 1 FROM contacts ct WHERE ct.company_id = c.id
+        AND (ct.first_name LIKE :contact OR ct.last_name LIKE :contact OR ct.email LIKE :contact OR ct.contact_no LIKE :contact)
+    )`)
+    params.contact = `%${filters.contact}%`
   }
 
   // Company fields
@@ -233,51 +217,47 @@ const ENRICHED_COMPANY_SELECT = `c.*,
   (SELECT m.using_gam FROM master_data m WHERE m.company_id = c.id ORDER BY m.created_at DESC LIMIT 1) AS using_gam,
   (SELECT m.date_of_lead_provided FROM master_data m WHERE m.company_id = c.id ORDER BY m.created_at DESC LIMIT 1) AS date_of_lead_provided`
 
-export async function loadStrategyFacets() {
-  // Distinct-value lists come from the precomputed facet_values table when
-  // it exists (services/facetStore.js); otherwise the original live query.
-  const useStore = facetStoreReady()
-  const F = (source, column, limit, sql) => (useStore ? () => readFacet(source, column, limit) : () => query(sql))
+async function loadStrategyFacets() {
   const [
     inventoryTypes, countries, tiers, statuses, categories, pocCountries, designations, companies,
     appNames, mediations, sdkAdapters, daus, maus, installsList, ratings,
     domainBundleIds, websites, contacts, appTypes, gamPartners,
     leadAssignedBys, providedTos, adsTxtUrls, developerCompanyUrls, last30DaysDownloadsList,
     top3CountriesRaw, inAppPurchases, containsAdsList, activeStatuses, reviewsList, contentRatings, usingGams,
-  ] = await mapLimit([
-    F('companies', 'inventory_type', 5000, `SELECT DISTINCT inventory_type AS v FROM companies WHERE inventory_type IS NOT NULL AND inventory_type <> '' ORDER BY v`),
-    F('companies', 'publisher_country', 5000, `SELECT DISTINCT publisher_country AS v FROM companies WHERE publisher_country IS NOT NULL AND publisher_country <> '' ORDER BY v`),
-    F('companies', 'tier', 5000, `SELECT DISTINCT tier AS v FROM companies WHERE tier IS NOT NULL AND tier <> '' ORDER BY v`),
-    F('companies', 'status', 5000, `SELECT DISTINCT status AS v FROM companies WHERE status IS NOT NULL ORDER BY v`),
-    F('companies', 'category', 5000, `SELECT DISTINCT category AS v FROM companies WHERE category IS NOT NULL AND category <> '' ORDER BY v`),
-    F('contacts', 'poc_country', 5000, `SELECT DISTINCT poc_country AS v FROM contacts WHERE poc_country IS NOT NULL AND poc_country <> '' AND poc_country <> 'NA' ORDER BY v`),
-    F('contacts', 'designation', 100, `SELECT DISTINCT designation AS v FROM contacts WHERE designation IS NOT NULL AND designation <> '' ORDER BY v LIMIT 100`),
-    () => query(`SELECT id, seller_name FROM companies ORDER BY seller_name ASC LIMIT 2000`),
-    F('md', 'app_name', 200, `SELECT DISTINCT app_name AS v FROM master_data WHERE app_name IS NOT NULL AND app_name <> '' ORDER BY v LIMIT 200`),
-    F('md', 'mediation', 100, `SELECT DISTINCT mediation AS v FROM master_data WHERE mediation IS NOT NULL AND mediation <> '' ORDER BY v LIMIT 100`),
-    F('md', 'sdk_adapters', 300, `SELECT DISTINCT sdk_adapters AS v FROM master_data WHERE sdk_adapters IS NOT NULL AND sdk_adapters <> '' LIMIT 300`),
-    F('md', 'dau', 100, `SELECT DISTINCT dau AS v FROM master_data WHERE dau IS NOT NULL AND dau <> '' ORDER BY v LIMIT 100`),
-    F('md', 'mau', 100, `SELECT DISTINCT mau AS v FROM master_data WHERE mau IS NOT NULL AND mau <> '' ORDER BY v LIMIT 100`),
-    F('md', 'installs', 100, `SELECT DISTINCT installs AS v FROM master_data WHERE installs IS NOT NULL AND installs <> '' ORDER BY v LIMIT 100`),
-    F('md', 'rating', 100, `SELECT DISTINCT rating AS v FROM master_data WHERE rating IS NOT NULL AND rating <> '' ORDER BY v LIMIT 100`),
-    F('md', 'domain_bundle_id', 300, `SELECT DISTINCT domain_bundle_id AS v FROM master_data WHERE domain_bundle_id IS NOT NULL AND domain_bundle_id <> '' ORDER BY v LIMIT 300`),
-    F('companies', 'app_website', 300, `SELECT DISTINCT app_website AS v FROM companies WHERE app_website IS NOT NULL AND app_website <> '' ORDER BY v LIMIT 300`),
-    () => query(`SELECT id, first_name, last_name, email FROM contacts ORDER BY first_name ASC LIMIT 2000`),
-    F('companies', 'app_type', 5000, `SELECT DISTINCT app_type AS v FROM companies WHERE app_type IS NOT NULL AND app_type <> '' ORDER BY v`),
-    F('companies', 'gam_partner', 300, `SELECT DISTINCT gam_partner AS v FROM companies WHERE gam_partner IS NOT NULL AND gam_partner <> '' LIMIT 300`),
-    F('md', 'lead_assigned_by', 200, `SELECT DISTINCT lead_assigned_by AS v FROM master_data WHERE lead_assigned_by IS NOT NULL AND lead_assigned_by <> '' ORDER BY v LIMIT 200`),
-    F('md', 'provided_to', 200, `SELECT DISTINCT provided_to AS v FROM master_data WHERE provided_to IS NOT NULL AND provided_to <> '' ORDER BY v LIMIT 200`),
-    F('md', 'ads_txt_url', 300, `SELECT DISTINCT ads_txt_url AS v FROM master_data WHERE ads_txt_url IS NOT NULL AND ads_txt_url <> '' ORDER BY v LIMIT 300`),
-    F('md', 'developer_company_url', 300, `SELECT DISTINCT developer_company_url AS v FROM master_data WHERE developer_company_url IS NOT NULL AND developer_company_url <> '' ORDER BY v LIMIT 300`),
-    F('md', 'last_30_days_downloads', 100, `SELECT DISTINCT last_30_days_downloads AS v FROM master_data WHERE last_30_days_downloads IS NOT NULL AND last_30_days_downloads <> '' ORDER BY v LIMIT 100`),
-    F('md', 'top_3_countries', 300, `SELECT DISTINCT top_3_countries AS v FROM master_data WHERE top_3_countries IS NOT NULL AND top_3_countries <> '' LIMIT 300`),
-    F('md', 'in_app_purchase', 20, `SELECT DISTINCT in_app_purchase AS v FROM master_data WHERE in_app_purchase IS NOT NULL AND in_app_purchase <> '' ORDER BY v LIMIT 20`),
-    F('md', 'contains_ads', 20, `SELECT DISTINCT contains_ads AS v FROM master_data WHERE contains_ads IS NOT NULL AND contains_ads <> '' ORDER BY v LIMIT 20`),
-    F('md', 'active_status', 50, `SELECT DISTINCT active_status AS v FROM master_data WHERE active_status IS NOT NULL AND active_status <> '' ORDER BY v LIMIT 50`),
-    F('md', 'reviews', 100, `SELECT DISTINCT reviews AS v FROM master_data WHERE reviews IS NOT NULL AND reviews <> '' ORDER BY v LIMIT 100`),
-    F('md', 'content_rating', 50, `SELECT DISTINCT content_rating AS v FROM master_data WHERE content_rating IS NOT NULL AND content_rating <> '' ORDER BY v LIMIT 50`),
-    F('md', 'using_gam', 20, `SELECT DISTINCT using_gam AS v FROM master_data WHERE using_gam IS NOT NULL AND using_gam <> '' ORDER BY v LIMIT 20`),
-  ], FACET_CONCURRENCY, (run) => run())
+  ] = await Promise.all([
+    query(`SELECT DISTINCT inventory_type AS v FROM companies WHERE inventory_type IS NOT NULL AND inventory_type <> '' ORDER BY v`),
+    query(`SELECT DISTINCT publisher_country AS v FROM companies WHERE publisher_country IS NOT NULL AND publisher_country <> '' ORDER BY v`),
+    query(`SELECT DISTINCT tier AS v FROM companies WHERE tier IS NOT NULL AND tier <> '' ORDER BY v`),
+    query(`SELECT DISTINCT status AS v FROM companies WHERE status IS NOT NULL ORDER BY v`),
+    query(`SELECT DISTINCT category AS v FROM companies WHERE category IS NOT NULL AND category <> '' ORDER BY v`),
+    query(`SELECT DISTINCT poc_country AS v FROM contacts WHERE poc_country IS NOT NULL AND poc_country <> '' AND poc_country <> 'NA' ORDER BY v`),
+    query(`SELECT DISTINCT designation AS v FROM contacts WHERE designation IS NOT NULL AND designation <> '' ORDER BY v LIMIT 100`),
+    query(`SELECT id, seller_name FROM companies ORDER BY seller_name ASC LIMIT 2000`),
+    query(`SELECT DISTINCT app_name AS v FROM master_data WHERE app_name IS NOT NULL AND app_name <> '' ORDER BY v LIMIT 200`),
+    query(`SELECT DISTINCT mediation AS v FROM master_data WHERE mediation IS NOT NULL AND mediation <> '' ORDER BY v LIMIT 100`),
+    query(`SELECT DISTINCT sdk_adapters AS v FROM master_data WHERE sdk_adapters IS NOT NULL AND sdk_adapters <> '' LIMIT 300`),
+    query(`SELECT DISTINCT dau AS v FROM master_data WHERE dau IS NOT NULL AND dau <> '' ORDER BY v LIMIT 100`),
+    query(`SELECT DISTINCT mau AS v FROM master_data WHERE mau IS NOT NULL AND mau <> '' ORDER BY v LIMIT 100`),
+    query(`SELECT DISTINCT installs AS v FROM master_data WHERE installs IS NOT NULL AND installs <> '' ORDER BY v LIMIT 100`),
+    query(`SELECT DISTINCT rating AS v FROM master_data WHERE rating IS NOT NULL AND rating <> '' ORDER BY v LIMIT 100`),
+    query(`SELECT DISTINCT domain_bundle_id AS v FROM master_data WHERE domain_bundle_id IS NOT NULL AND domain_bundle_id <> '' ORDER BY v LIMIT 300`),
+    query(`SELECT DISTINCT app_website AS v FROM companies WHERE app_website IS NOT NULL AND app_website <> '' ORDER BY v LIMIT 300`),
+    query(`SELECT id, first_name, last_name, email FROM contacts ORDER BY first_name ASC LIMIT 2000`),
+    query(`SELECT DISTINCT app_type AS v FROM companies WHERE app_type IS NOT NULL AND app_type <> '' ORDER BY v`),
+    query(`SELECT DISTINCT gam_partner AS v FROM companies WHERE gam_partner IS NOT NULL AND gam_partner <> '' LIMIT 300`),
+    query(`SELECT DISTINCT lead_assigned_by AS v FROM master_data WHERE lead_assigned_by IS NOT NULL AND lead_assigned_by <> '' ORDER BY v LIMIT 200`),
+    query(`SELECT DISTINCT provided_to AS v FROM master_data WHERE provided_to IS NOT NULL AND provided_to <> '' ORDER BY v LIMIT 200`),
+    query(`SELECT DISTINCT ads_txt_url AS v FROM master_data WHERE ads_txt_url IS NOT NULL AND ads_txt_url <> '' ORDER BY v LIMIT 300`),
+    query(`SELECT DISTINCT developer_company_url AS v FROM master_data WHERE developer_company_url IS NOT NULL AND developer_company_url <> '' ORDER BY v LIMIT 300`),
+    query(`SELECT DISTINCT last_30_days_downloads AS v FROM master_data WHERE last_30_days_downloads IS NOT NULL AND last_30_days_downloads <> '' ORDER BY v LIMIT 100`),
+    query(`SELECT DISTINCT top_3_countries AS v FROM master_data WHERE top_3_countries IS NOT NULL AND top_3_countries <> '' LIMIT 300`),
+    query(`SELECT DISTINCT in_app_purchase AS v FROM master_data WHERE in_app_purchase IS NOT NULL AND in_app_purchase <> '' ORDER BY v LIMIT 20`),
+    query(`SELECT DISTINCT contains_ads AS v FROM master_data WHERE contains_ads IS NOT NULL AND contains_ads <> '' ORDER BY v LIMIT 20`),
+    query(`SELECT DISTINCT active_status AS v FROM master_data WHERE active_status IS NOT NULL AND active_status <> '' ORDER BY v LIMIT 50`),
+    query(`SELECT DISTINCT reviews AS v FROM master_data WHERE reviews IS NOT NULL AND reviews <> '' ORDER BY v LIMIT 100`),
+    query(`SELECT DISTINCT content_rating AS v FROM master_data WHERE content_rating IS NOT NULL AND content_rating <> '' ORDER BY v LIMIT 50`),
+    query(`SELECT DISTINCT using_gam AS v FROM master_data WHERE using_gam IS NOT NULL AND using_gam <> '' ORDER BY v LIMIT 20`),
+  ])
   return {
     inventoryTypes: inventoryTypes.map((r) => r.v),
     appTypes: appTypes.map((r) => r.v),
@@ -287,7 +267,7 @@ export async function loadStrategyFacets() {
     statuses: statuses.map((r) => r.v),
     categories: categories.map((r) => r.v),
     contactCategories: ['Qualified', 'Generic'],
-    pocCountries: pocCountries.map((r) => r.v).filter((v) => v !== 'NA'),
+    pocCountries: pocCountries.map((r) => r.v),
     designations: designations.map((r) => r.v),
     companies: companies.map((r) => ({ value: r.id, label: r.seller_name })),
     appNames: appNames.map((r) => r.v),
@@ -372,22 +352,11 @@ async function selectCompaniesForStrategy(filters, count, currentUserId = null) 
       excludeClause = `AND c.id NOT IN (${excludeIds.map((_, i) => `:ex${i}`).join(',')})`
       excludeIds.forEach((id, i) => { params2[`ex${i}`] = id })
     }
-    // Pick the random ids first (cheap), THEN build the ~20-column enriched
-    // rows only for those — previously every matching company was enriched
-    // just to be shuffled and mostly thrown away.
-    const randomIds = await query(
-      `SELECT c.id FROM companies c ${where} ${excludeClause} ORDER BY RAND() LIMIT ${remaining}`,
+    const old = await query(
+      `SELECT ${ENRICHED_COMPANY_SELECT} FROM companies c ${where} ${excludeClause} ORDER BY RAND() LIMIT ${remaining}`,
       params2
     )
-    if (randomIds.length) {
-      const idParams = Object.fromEntries(randomIds.map((r, i) => [`rid${i}`, r.id]))
-      const old = await query(
-        `SELECT ${ENRICHED_COMPANY_SELECT} FROM companies c
-         WHERE c.id IN (${randomIds.map((_, i) => `:rid${i}`).join(',')})`,
-        idParams
-      )
-      picked.push(...old)
-    }
+    picked.push(...old)
   }
   return picked
 }
@@ -926,10 +895,5 @@ export const getStrategyFacets = asyncHandler(async (req, res) => {
   if (!can(req.user, 'strategies', 'view') && !can(req.user, 'companies', 'view') && !req.user.isRoot) {
     return res.status(403).json({ error: 'Forbidden' })
   }
-  await ensureSchemaFeatures()
-  if (req.query.fresh) {
-    await syncFacets().catch(() => {})
-    invalidate('facets:strategies')
-  }
-  res.json({ facets: await cached('facets:strategies', FACET_TTL_MS, loadStrategyFacets, { staleMs: 24 * 60 * 60 * 1000 }) })
+  res.json({ facets: await loadStrategyFacets() })
 })

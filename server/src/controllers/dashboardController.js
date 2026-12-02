@@ -1,22 +1,9 @@
 import { query } from '../config/db.js'
 import { asyncHandler } from '../middleware/errorHandler.js'
-import { cached } from '../utils/cache.js'
-
-// Same numbers for every user, and ~13 queries (several over 500k+ rows) per
-// load — computed once per minute per date range and shared, refreshed in
-// the background after that (users get the previous numbers instantly while
-// it recomputes). Writes mark it stale; bulk uploads drop it outright
-// (middleware/cacheInvalidation.js).
-const DASHBOARD_TTL_MS = 60 * 1000
-const DASHBOARD_STALE_MS = 30 * 60 * 1000
 
 /** Dashboard — uploaded Master Data / Company / Contact / pipeline metrics */
 export const dashboard = asyncHandler(async (req, res) => {
   const { from, to } = req.query
-  res.json(await cached(`dashboard:${from || ''}:${to || ''}`, DASHBOARD_TTL_MS, () => computeDashboard(from, to), { staleMs: DASHBOARD_STALE_MS }))
-})
-
-async function computeDashboard(from, to) {
   const dateWhere = from && to ? ' WHERE created_at >= :from AND created_at <= :to' : ''
   const dateParams = from && to ? { from, to: `${to} 23:59:59` } : {}
 
@@ -49,7 +36,7 @@ async function computeDashboard(from, to) {
      FROM master_data GROUP BY inventory_type ORDER BY count DESC LIMIT 8`
   )
 
-  return {
+  res.json({
     metrics: {
       masterDataRows: Number(md[0]?.c || 0),
       companies: Number(companies[0]?.c || 0),
@@ -65,8 +52,8 @@ async function computeDashboard(from, to) {
     byInventory,
     recentBatches: batches,
     recentMaster,
-  }
-}
+  })
+})
 
 export const health = asyncHandler(async (_req, res) => {
   await query('SELECT 1 AS ok')

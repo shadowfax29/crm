@@ -21,7 +21,6 @@ import { formatDate } from '../../utils/date'
 import { LEAD_CHANNELS } from '../../constants/options'
 import { SENIORITY_LEVELS, DEPARTMENTS, POC_STATUSES } from '../../constants/options'
 import { COUNTRY_OPTIONS, callingCodeForCountry, maxPhoneLengthForCountry } from '../../constants/countries'
-import FormattedText from '../../components/ui/FormattedText'
 
 const EMPTY_CONTACT = {
   firstName: '', lastName: '', designation: '', email: '', linkedinId: '',
@@ -236,12 +235,6 @@ export default function CompanyDetail() {
           <p><span className="text-ink-400">Tier:</span> {company.tier || '—'}</p>
           <p><span className="text-ink-400">Website:</span> {company.app_website || '—'}</p>
           <p><span className="text-ink-400">Developer URL:</span> {company.developer_company_url || '—'}</p>
-          {company.notes && (
-            <div className="border-t border-ink-100 dark:border-white/10 pt-3">
-              <p className="text-xs font-semibold uppercase tracking-wide text-ink-400 dark:text-ink-500">Notes</p>
-              <FormattedText className="mt-1 text-sm text-ink-700 dark:text-ink-200" text={company.notes} />
-            </div>
-          )}
         </CardBody>
       </Card>
 
@@ -507,7 +500,7 @@ function PropertyRow({ row, changes = [] }) {
               <div className="max-h-48 space-y-2 overflow-y-auto pr-1">
                 {changes.map((a) => (
                   <div key={a.id} className="rounded-lg border border-ink-100 dark:border-white/10 px-3 py-2 text-sm">
-                    <p className="whitespace-pre-wrap break-words text-ink-800 dark:text-ink-100">{a.detail}</p>
+                    <p className="text-ink-800 dark:text-ink-100">{a.detail}</p>
                     <p className="mt-0.5 text-xs text-ink-400">{a.actor} · {formatDate(a.created_at || a.createdAt)}</p>
                   </div>
                 ))}

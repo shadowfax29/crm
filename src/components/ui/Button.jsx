@@ -21,15 +21,17 @@ const sizes = {
   lg: 'h-11 px-5 text-sm gap-2',
 }
 
-export default function Button({ children, variant = 'primary', size = 'md', icon: Icon, loading, className = '', ...props }) {
+export default function Button({ children, variant = 'primary', size = 'md', icon: Icon, iconPosition = 'left', loading, className = '', ...props }) {
+  const iconEl = loading ? <Loader2 size={15} className="animate-spin" /> : Icon ? <Icon size={15} /> : null
   return (
     <button
       className={`inline-flex items-center justify-center whitespace-nowrap font-bold uppercase tracking-wide transition-colors focus-ring disabled:cursor-not-allowed disabled:opacity-50 ${variants[variant]} ${sizes[size]} ${className}`}
       disabled={loading || props.disabled}
       {...props}
     >
-      {loading ? <Loader2 size={15} className="animate-spin" /> : Icon ? <Icon size={15} /> : null}
+      {iconPosition === 'left' && iconEl}
       {children}
+      {iconPosition === 'right' && iconEl}
     </button>
   )
 }

@@ -63,8 +63,6 @@ export default function CompanyList() {
   const { can } = useAuth()
   const [rows, setRows] = useState([])
   const [total, setTotal] = useState(0)
-  // Server sends totalEstimated when an exact count over a huge filter was too slow.
-  const [totalEstimated, setTotalEstimated] = useState(false)
   const [page, setPage] = useState(1)
   const [pageCount, setPageCount] = useState(1)
   const [pageSize, setPageSize] = useState(10)
@@ -193,7 +191,6 @@ export default function CompanyList() {
       if (seq !== requestSeq.current) return
       setRows(res.data || [])
       setTotal(res.total || 0)
-      setTotalEstimated(!!res.totalEstimated)
       setPageCount(res.pageCount || 1)
       setPage(res.page || p)
       if (res.pageSize) setPageSize(res.pageSize)
@@ -210,9 +207,9 @@ export default function CompanyList() {
   // Filter picker options — fetched once on mount (and again after a bulk
   // create/update, which can introduce new distinct values), not on every
   // page/filter change. See getCompanyFacets in masterController.js.
-  const loadFacets = async (fresh = false) => {
+  const loadFacets = async () => {
     try {
-      const res = await companyApi.facets(fresh)
+      const res = await companyApi.facets()
       if (res.facets) setFacets(res.facets)
     } catch (err) {
       toast.error(err.message)
@@ -274,9 +271,7 @@ export default function CompanyList() {
       const res = await companyApi.bulkUpdate(file)
       toast.success(res.message)
       if (res.errorCsv) downloadCsv(res.errorFileName || 'upload-errors.csv', res.errorCsv)
-      await load(page)
-      // New uploads can add new filter values — rebuild them in the background.
-      loadFacets(true)
+      await Promise.all([load(page), loadFacets()])
     } catch (err) {
       toast.error(err.message)
       if (err.data?.errorCsv) downloadCsv(err.data.errorFileName || 'upload-errors.csv', err.data.errorCsv)
@@ -294,9 +289,7 @@ export default function CompanyList() {
       const res = await companyApi.bulkCreate(file)
       toast.success(res.message || `${res.created} companies created.`)
       if (res.errorCsv) downloadCsv(res.errorFileName || 'bulk-create-errors.csv', res.errorCsv)
-      await load(1)
-      // New uploads can add new filter values — rebuild them in the background.
-      loadFacets(true)
+      await Promise.all([load(1), loadFacets()])
     } catch (err) {
       toast.error(err.message)
       if (err.data?.errorCsv) downloadCsv(err.data.errorFileName || 'bulk-create-errors.csv', err.data.errorCsv)
@@ -397,7 +390,7 @@ export default function CompanyList() {
         />
         <TableLoadingBar loading={loading} />
         <Table columns={columns} data={rows} onRowClick={(r) => navigate(`/companies/${r.id}`)} emptyTitle="No companies yet" fixedHeight visibleRows={10} />
-        <Pagination page={page} pageCount={pageCount} total={total} estimated={totalEstimated} pageSize={pageSize} onChange={(p) => load(p)} onPageSizeChange={(size) => { setPageSize(size); load(1, size) }} />
+        <Pagination page={page} pageCount={pageCount} total={total} pageSize={pageSize} onChange={(p) => load(p)} onPageSizeChange={(size) => { setPageSize(size); load(1, size) }} />
       </Card>
       <CompanyForm
         open={formOpen}

@@ -14,17 +14,3 @@ export function paginationMeta(total, page, pageSize) {
   const pageCount = Math.max(1, Math.ceil((total || 0) / pageSize))
   return { total: Number(total || 0), page, pageSize, pageCount }
 }
-
-/** When an exact count was too slow (cachedCount returned null): enough to
- * page forward — "this page plus one more" while pages keep coming back full. */
-export function estimateTotal(offset, rowsOnPage, pageSize) {
-  return offset + rowsOnPage + (rowsOnPage >= pageSize ? pageSize : 0)
-}
-
-/** paginationMeta, falling back to an estimate when the exact total is unknown. */
-export function pageMeta(total, page, pageSize, offset, rowsOnPage) {
-  if (total === null || total === undefined) {
-    return { ...paginationMeta(estimateTotal(offset, rowsOnPage, pageSize), page, pageSize), totalEstimated: true }
-  }
-  return paginationMeta(total, page, pageSize)
-}

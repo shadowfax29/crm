@@ -5,13 +5,12 @@ import Input from '../../components/ui/Input'
 import Select from '../../components/ui/Select'
 import Textarea from '../../components/ui/Textarea'
 import Button from '../../components/ui/Button'
-import { MEETING_TYPES, MEETING_VARIANTS } from '../../constants/options'
-import { editableStatusOptions } from './MeetingActionDialogs'
+import { MEETING_TYPES, MEETING_STATUSES, MEETING_VARIANTS } from '../../constants/options'
 import { leadApi, usersApi } from '../../api/client'
 
-// Assignable users = everyone active in the SD and AM teams (matched by team,
-// not title — many real SD users have no title set).
-const ASSIGNABLE_TEAMS = 'SD,AM'
+// Assignment is limited to these titles regardless of team — no team picker,
+// just a flat list of eligible users.
+const ASSIGNABLE_TITLES = 'SDM,SDR,AM'
 
 const EMPTY = {
   title: '', leadId: '', assigneeIds: [], meetingType: 'Discovery', status: 'Scheduled',
@@ -36,7 +35,7 @@ export default function MeetingForm({ open, onClose, onSubmit, initial, initialA
   useEffect(() => {
     if (!open) return
     leadApi.list({ pageSize: 500 }).then((r) => setLeads(r.data || [])).catch(() => {})
-    usersApi.list({ team: ASSIGNABLE_TEAMS }).then((r) => setAssignableUsers(r.data || [])).catch(() => setAssignableUsers([]))
+    usersApi.list({ title: ASSIGNABLE_TITLES }).then((r) => setAssignableUsers(r.data || [])).catch(() => setAssignableUsers([]))
   }, [open])
 
   useEffect(() => {
@@ -179,7 +178,7 @@ export default function MeetingForm({ open, onClose, onSubmit, initial, initialA
                   onChange={() => toggleAssignee(m.id)}
                   className="h-4 w-4 rounded border-ink-300 dark:border-white/10 text-brand-600 dark:text-brand-400 focus-ring"
                 />
-                {m.name}{m.title ? ` · ${m.title}` : ` · ${m.team}`}
+                {m.name} · {m.title}
               </label>
             ))}
           </div>
@@ -189,7 +188,7 @@ export default function MeetingForm({ open, onClose, onSubmit, initial, initialA
           <Select value={form.meetingType} onChange={set('meetingType')}>{MEETING_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}</Select>
         </FormField>
         <FormField label="Status of Meeting">
-          <Select value={form.status} onChange={set('status')}>{editableStatusOptions(initial?.status).map((t) => <option key={t} value={t}>{t}</option>)}</Select>
+          <Select value={form.status} onChange={set('status')}>{MEETING_STATUSES.map((t) => <option key={t} value={t}>{t}</option>)}</Select>
         </FormField>
 
         <FormField label="Meeting Variant" className="sm:col-span-2">
@@ -213,7 +212,7 @@ export default function MeetingForm({ open, onClose, onSubmit, initial, initialA
           </FormField>
         )}
 
-        <FormField label="Notes / Context" className="sm:col-span-2" hint="Line breaks, bullet points and paragraphs are kept exactly as typed"><Textarea rows={5} value={form.notes} onChange={set('notes')} placeholder={"Context of the meeting, agenda, points discussed…\n- Point one\n- Point two"} /></FormField>
+        <FormField label="Notes" className="sm:col-span-2"><Textarea value={form.notes} onChange={set('notes')} /></FormField>
       </form>
     </Modal>
   )

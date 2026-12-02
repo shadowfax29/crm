@@ -36,16 +36,15 @@ function sanitizePrivileges(input) {
 
 // `title` may be a single value or a comma-separated list (e.g. "SDM,SDR,AM")
 // — used by assignment dropdowns that need users across several titles at once.
-function inClause(column, value, params, prefix) {
-  const list = String(value).split(',').map((t) => t.trim()).filter(Boolean)
+function titleInClause(title, params, prefix) {
+  const list = String(title).split(',').map((t) => t.trim()).filter(Boolean)
   if (!list.length) return ''
   const placeholders = list.map((t, i) => {
     params[`${prefix}${i}`] = t
     return `:${prefix}${i}`
   })
-  return ` AND ${column} IN (${placeholders.join(',')})`
+  return ` AND title IN (${placeholders.join(',')})`
 }
-const titleInClause = (title, params, prefix) => inClause('title', title, params, prefix)
 
 export const listUsers = asyncHandler(async (req, res) => {
   const { team, subTeam, title } = req.query
@@ -55,7 +54,10 @@ export const listUsers = asyncHandler(async (req, res) => {
     let sql = `SELECT id, name, email, team, sub_team, title, is_team_lead
                FROM users WHERE status = 'Active'`
     const params = {}
-    if (team) sql += inClause('team', team, params, 'tm')
+    if (team) {
+      sql += ' AND team = :team'
+      params.team = team
+    }
     if (subTeam) {
       sql += ' AND sub_team = :subTeam'
       params.subTeam = subTeam
@@ -74,15 +76,15 @@ export const listUsers = asyncHandler(async (req, res) => {
             u.role_id, r.name AS role_name, u.avatar_color, u.created_at
      FROM users u JOIN roles r ON r.id = u.role_id WHERE 1=1`
   const params = {}
-  if (team) sql += inClause('u.team', team, params, 'tm')
+  if (team) {
+    sql += ' AND u.team = :team'
+    params.team = team
+  }
   if (subTeam) {
     sql += ' AND u.sub_team = :subTeam'
     params.subTeam = subTeam
   }
   if (title) sql += titleInClause(title, params, 't').replace('AND title', 'AND u.title')
-  // Assignment dropdowns (filtered calls) must never offer deactivated users;
-  // the unfiltered Access Management list still shows everyone.
-  if (team || subTeam || title) sql += " AND u.status = 'Active'"
   sql += ' ORDER BY u.team, u.sub_team, u.name'
   const rows = await query(sql, params)
   res.json({ data: rows })
@@ -353,9 +355,7 @@ export const updateUser = asyncHandler(async (req, res) => {
   await query(
     `UPDATE users SET name = :name, email = :email, password_hash = :passwordHash,
       role_id = :roleId, team = :team, title = :title, status = :status, is_root = :isRoot,
-      must_reset_password = :mustReset,
-      active_session_id = IF(:status = 'Inactive', NULL, active_session_id),
-      updated_at = NOW()
+      must_reset_password = :mustReset, updated_at = NOW()
      WHERE id = :id`,
     { id, name, email, passwordHash, roleId, team, title, status, isRoot: isRoot ? 1 : 0, mustReset: mustReset ? 1 : 0 }
   )

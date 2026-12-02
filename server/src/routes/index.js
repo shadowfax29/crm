@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import {
-  login, logout, me, setOwnPassword, resetPasswordWithToken, forgotPassword,
+  login, logout, me, listDemoUsers, setOwnPassword, resetPasswordWithToken, forgotPassword,
   completeForcedPasswordReset,
   totpSetupStart, totpSetupVerify, totpVerify, totpRecover,
   getTotpStatus, meTotpDisable, meTotpRegenerateBackupCodes,
@@ -32,7 +32,6 @@ import {
 } from '../controllers/dealsController.js'
 import {
   listMeetings, getMeeting, createMeeting, updateMeeting, deleteMeeting, assignMeeting,
-  rescheduleMeeting, cancelMeeting,
   listMeetingNotes, createMeetingNote, updateMeetingNote,
 } from '../controllers/meetingsController.js'
 import {
@@ -59,6 +58,11 @@ import {
   listInsertionOrders, getInsertionOrder, createInsertionOrder, updateInsertionOrder, deleteInsertionOrder,
 } from '../controllers/insertionOrdersController.js'
 import {
+  listTemplates, getTemplate, getTemplatePdf, createTemplate, templateUploadMiddleware,
+  listSignRequests, createSignRequest, pollSignRequest, syncSignRequests, getSignFieldValues,
+  downloadSignedPdf, submitDraftRequest,
+} from '../controllers/zohoSignController.js'
+import {
   submitWebsiteInquiry, subscribeNewsletter, unsubscribeNewsletter,
   listWebsiteInquiries, exportWebsiteInquiries, listNewsletterSubscribers, exportNewsletterSubscribers,
   submitPublisherReferral, listPublisherReferrals, exportPublisherReferrals,
@@ -71,30 +75,24 @@ import { rateLimit } from '../middleware/rateLimiter.js'
 const router = Router()
 
 router.get('/health', health)
-// Public sign-in steps: at most 20 FAILED attempts per IP per 15 minutes
-// (successful sign-ins never count, so a whole office behind one IP is fine).
-// Complements the per-account 3-try lock in utils/loginLockout.js.
-const authFailLimiter = rateLimit({
-  windowMs: 15 * 60_000, max: 20, failuresOnly: true,
-  message: 'Too many failed sign-in attempts from this network. Please wait 15 minutes and try again.',
-})
-router.post('/auth/login', authFailLimiter, login)
+router.post('/auth/login', login)
 router.post('/auth/logout', authRequired, logout)
+router.get('/auth/demo-users', listDemoUsers)
 router.get('/auth/me', authRequired, me)
 router.put('/auth/me/password', authRequired, setOwnPassword)
-router.post('/auth/forgot-password', rateLimit({ windowMs: 15 * 60_000, max: 10, message: 'Too many reset requests. Please wait 15 minutes and try again.' }), forgotPassword)
-router.post('/auth/reset-password', authFailLimiter, resetPasswordWithToken)
+router.post('/auth/forgot-password', forgotPassword)
+router.post('/auth/reset-password', resetPasswordWithToken)
 
 // Forced first-login password reset — gated by the short-lived pending token
 // from /auth/login when must_reset_password is set. Must be cleared before
 // the 2FA pending-token steps below are ever reachable.
-router.post('/auth/password-reset/complete', authFailLimiter, pendingAuthRequired('password-reset'), completeForcedPasswordReset)
+router.post('/auth/password-reset/complete', pendingAuthRequired('password-reset'), completeForcedPasswordReset)
 
 // 2FA — login-time steps, gated by the short-lived pending token from /auth/login
-router.post('/auth/2fa/setup', authFailLimiter, pendingAuthRequired('totp-setup'), totpSetupStart)
-router.post('/auth/2fa/setup/verify', authFailLimiter, pendingAuthRequired('totp-setup'), totpSetupVerify)
-router.post('/auth/2fa/verify', authFailLimiter, pendingAuthRequired('totp-login'), totpVerify)
-router.post('/auth/2fa/recover', authFailLimiter, pendingAuthRequired('totp-login'), totpRecover)
+router.post('/auth/2fa/setup', pendingAuthRequired('totp-setup'), totpSetupStart)
+router.post('/auth/2fa/setup/verify', pendingAuthRequired('totp-setup'), totpSetupVerify)
+router.post('/auth/2fa/verify', pendingAuthRequired('totp-login'), totpVerify)
+router.post('/auth/2fa/recover', pendingAuthRequired('totp-login'), totpRecover)
 
 // 2FA — Security settings (already-authenticated user viewing/managing their own 2FA)
 router.get('/auth/me/2fa', authRequired, getTotpStatus)
@@ -209,6 +207,17 @@ router.get('/deals/:id', authRequired, getDeal)
 router.put('/deals/:id', authRequired, updateDeal)
 router.delete('/deals/:id', authRequired, deleteDeal)
 router.post('/deals/:id/assign', authRequired, assignDeal)
+router.get('/zoho-sign/templates', authRequired, listTemplates)
+router.get('/zoho-sign/templates/:templateId', authRequired, getTemplate)
+router.get('/zoho-sign/templates/:templateId/pdf', authRequired, getTemplatePdf)
+router.post('/zoho-sign/templates', authRequired, templateUploadMiddleware, createTemplate)
+router.get('/deals/:id/sign-requests', authRequired, listSignRequests)
+router.get('/deals/:id/sign-requests/field-values', authRequired, getSignFieldValues)
+router.post('/deals/:id/zoho-sign', authRequired, createSignRequest)
+router.post('/deals/:id/sign-requests/sync', authRequired, syncSignRequests)
+router.post('/deals/:id/sign-requests/:signId/poll', authRequired, pollSignRequest)
+router.post('/deals/:id/sign-requests/:signId/submit', authRequired, submitDraftRequest)
+router.get('/deals/:id/sign-requests/:signId/pdf', authRequired, downloadSignedPdf)
 
 router.get('/meetings', authRequired, listMeetings)
 router.post('/meetings', authRequired, createMeeting)
@@ -216,8 +225,6 @@ router.get('/meetings/:id', authRequired, getMeeting)
 router.put('/meetings/:id', authRequired, updateMeeting)
 router.delete('/meetings/:id', authRequired, deleteMeeting)
 router.post('/meetings/:id/assign', authRequired, assignMeeting)
-router.post('/meetings/:id/reschedule', authRequired, rescheduleMeeting)
-router.post('/meetings/:id/cancel', authRequired, cancelMeeting)
 router.get('/meetings/:id/notes', authRequired, listMeetingNotes)
 router.post('/meetings/:id/notes', authRequired, createMeetingNote)
 router.put('/meetings/:id/notes/:noteId', authRequired, updateMeetingNote)

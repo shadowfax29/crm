@@ -318,36 +318,6 @@ export function meetingScheduledEmail({ name, title, leadName, dateTimeLabel, me
   return { html: renderEmail({ heading, lines, cta }), text: textFromLines(heading, lines, cta) }
 }
 
-const escHtml = (s) => String(s ?? '')
-  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-  .replace(/\n/g, '<br>')
-
-/** Sent to every assignee when a meeting is moved via "Reschedule". */
-export function meetingRescheduledEmail({ name, title, leadName, oldDateTimeLabel, dateTimeLabel, reason, meetingUrl }) {
-  const heading = 'A meeting has been rescheduled'
-  const lines = [
-    `Hi ${name},`,
-    `<b>${title}</b>${leadName ? ` with lead <b>${leadName}</b>` : ''} has been moved to a new time.`,
-    `<b>Was:</b> <s>${oldDateTimeLabel}</s>`,
-    `<b>Now:</b> ${dateTimeLabel}`,
-    ...(reason ? [`<b>Reason:</b> ${escHtml(reason)}`] : []),
-  ]
-  const cta = { label: 'View meeting', url: meetingUrl }
-  return { html: renderEmail({ heading, lines, cta }), text: textFromLines(heading, lines, cta) }
-}
-
-/** Sent to every assignee when a meeting is cancelled. */
-export function meetingCancelledEmail({ name, title, leadName, dateTimeLabel, reason, meetingUrl }) {
-  const heading = 'A meeting has been cancelled'
-  const lines = [
-    `Hi ${name},`,
-    `<b>${title}</b>${leadName ? ` with lead <b>${leadName}</b>` : ''} scheduled for <b>${dateTimeLabel}</b> has been cancelled.`,
-    ...(reason ? [`<b>Reason:</b> ${escHtml(reason)}`] : []),
-  ]
-  const cta = { label: 'View meeting', url: meetingUrl }
-  return { html: renderEmail({ heading, lines, cta }), text: textFromLines(heading, lines, cta) }
-}
-
 /** Newsletter sign-up confirmation — sent once, right after a brand-new
  * subscription (not on a repeat/idempotent re-submit). */
 export function newsletterThankYouEmail({ type }) {

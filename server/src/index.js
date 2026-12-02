@@ -7,10 +7,6 @@ import { fileURLToPath } from 'url'
 import { webcrypto } from 'crypto'
 import router from './routes/index.js'
 import { errorHandler } from './middleware/errorHandler.js'
-import { requestContextMiddleware } from './utils/requestContext.js'
-import { invalidateAfterWrites } from './middleware/cacheInvalidation.js'
-import { warmCaches } from './utils/warmCaches.js'
-import { startBackgroundJobs } from './services/backgroundJobs.js'
 
 // globalThis.crypto (with .getRandomValues) is only exposed automatically by
 // Node 20+. Older Node LTS versions (still common on existing production
@@ -65,17 +61,13 @@ app.use(cors({
 app.use(express.json({ limit: '15mb' }))
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'))
 
-app.use('/api', requestContextMiddleware, invalidateAfterWrites, router)
+app.use('/api', router)
 
 app.use(errorHandler)
 
 const server = app.listen(port, () => {
   console.log(`TapMind CRM API (Phase 2) listening on http://localhost:${port}`)
   console.log(`Health: GET /api/health`)
-  // Pre-build filter-option caches shortly after start (background, one at a time).
-  setTimeout(() => { warmCaches() }, 10 * 1000)
-  // Facet + company-totals sync every minute, full rebuild nightly (03:00 IST).
-  startBackgroundJobs()
 })
 
 // Large batch operations (a 150k-200k row Master Data upload, or a Company

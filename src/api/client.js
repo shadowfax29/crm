@@ -20,40 +20,7 @@ export function setToken(token) {
 // JSON calls and would abort them mid-flight.
 const UPLOAD_TIMEOUT_MS = 10 * 60 * 1000
 
-// Identical GETs already in flight (same URL + same session) share one
-// request — e.g. a page that mounts twice, or two components asking for the
-// same list at once — instead of each hitting the server.
-const inflightGets = new Map()
-
-export function api(path, options = {}) {
-  const method = (options.method || 'GET').toUpperCase()
-  if (method !== 'GET' || options.signal || options.token) return apiRequest(path, options)
-  const key = `${getToken()}|${path}`
-  const existing = inflightGets.get(key)
-  if (existing) return existing
-  const p = apiRequest(path, options).finally(() => inflightGets.delete(key))
-  inflightGets.set(key, p)
-  return p
-}
-
-// Filter-option lists (facets) barely change and are expensive to build, so
-// they're kept in memory for a few minutes: moving between pages and coming
-// back doesn't re-download them. `fresh` (used right after an upload/bulk
-// change) skips this cache and asks the server to rebuild too.
-const FACET_CACHE_MS = 5 * 60 * 1000
-const facetCache = new Map()
-
-function cachedFacets(path, fresh) {
-  const key = `${getToken()}|${path}`
-  const hit = facetCache.get(key)
-  if (!fresh && hit && Date.now() - hit.at < FACET_CACHE_MS) return Promise.resolve(hit.data)
-  return api(fresh ? `${path}?fresh=1` : path).then((data) => {
-    facetCache.set(key, { data, at: Date.now() })
-    return data
-  })
-}
-
-async function apiRequest(path, options = {}) {
+export async function api(path, options = {}) {
   const headers = { ...(options.headers || {}) }
   if (!(options.body instanceof FormData)) {
     headers['Content-Type'] = headers['Content-Type'] || 'application/json'
@@ -118,6 +85,7 @@ export const authApi = {
   login: (email, password) => api('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
   logout: () => api('/auth/logout', { method: 'POST', body: '{}', suppressSessionExpired: true }),
   me: () => api('/auth/me'),
+  demoUsers: () => api('/auth/demo-users'),
   setPassword: (password) => api('/auth/me/password', { method: 'PUT', body: JSON.stringify({ password }) }),
   resetPassword: (token, password) => api('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, password }) }),
   forgotPassword: (email) => api('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }),
@@ -285,7 +253,7 @@ export const masterApi = {
   },
   // Filter picker options — fetched once (on mount / after upload), not on
   // every page/filter change, see getMasterDataFacets in masterController.js.
-  facets: (fresh = false) => cachedFacets('/master-data/facets', fresh),
+  facets: () => api('/master-data/facets'),
   upload: (file) => {
     const fd = new FormData()
     fd.append('file', file)
@@ -351,7 +319,7 @@ export const companyApi = {
     return api(`/companies${qs ? `?${qs}` : ''}`)
   },
   // Same reasoning as masterApi.facets above.
-  facets: (fresh = false) => cachedFacets('/companies/facets', fresh),
+  facets: () => api('/companies/facets'),
   get: (id) => api(`/companies/${id}`),
   suggest: (q) => api(`/companies/suggest?q=${encodeURIComponent(q)}`),
   create: (payload) => api('/companies', { method: 'POST', body: JSON.stringify(payload) }),
@@ -435,7 +403,7 @@ export const strategyApi = {
   },
   get: (id) => api(`/strategies/${id}`),
   // Same reasoning as masterApi.facets above — fetched once, not per filter click.
-  facets: (fresh = false) => cachedFacets('/strategies/facets', fresh),
+  facets: () => api('/strategies/facets'),
   download: (id, payload = {}) => api(`/strategies/${id}/download`, { method: 'POST', body: JSON.stringify(payload) }),
   preview: (filters = {}) => api('/strategies/preview', { method: 'POST', body: JSON.stringify({ filters }) }),
   create: (payload) => api('/strategies', { method: 'POST', body: JSON.stringify(payload) }),
@@ -539,6 +507,20 @@ export const dealApi = {
   assign: (id, payload) => api(`/deals/${id}/assign`, { method: 'POST', body: JSON.stringify(payload) }),
 }
 
+export const signApi = {
+  listTemplates: () => api('/zoho-sign/templates'),
+  getTemplate: (templateId) => api(`/zoho-sign/templates/${templateId}`),
+  getTemplatePdfUrl: (templateId) => `/api/zoho-sign/templates/${templateId}/pdf`,
+  createTemplate: (formData) => api('/zoho-sign/templates', { method: 'POST', body: formData }),
+  list: (dealId) => api(`/deals/${dealId}/sign-requests`),
+  fieldValues: (dealId, templateId) => api(`/deals/${dealId}/sign-requests/field-values?templateId=${encodeURIComponent(templateId)}`),
+  create: (dealId, payload = {}) => api(`/deals/${dealId}/zoho-sign`, { method: 'POST', body: JSON.stringify(payload) }),
+  poll: (dealId, signId) => api(`/deals/${dealId}/sign-requests/${signId}/poll`, { method: 'POST' }),
+  submit: (dealId, signId) => api(`/deals/${dealId}/sign-requests/${signId}/submit`, { method: 'POST' }),
+  sync: (dealId) => api(`/deals/${dealId}/sign-requests/sync`, { method: 'POST' }),
+  signedPdfUrl: (dealId, signId) => `${API_BASE}/deals/${dealId}/sign-requests/${signId}/pdf`,
+}
+
 export const liveAccountApi = {
   list: (params = {}) => {
     const q = new URLSearchParams()
@@ -583,8 +565,6 @@ export const meetingApi = {
   update: (id, payload) => api(`/meetings/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   remove: (id) => api(`/meetings/${id}`, { method: 'DELETE' }),
   assign: (id, payload) => api(`/meetings/${id}/assign`, { method: 'POST', body: JSON.stringify(payload) }),
-  reschedule: (id, payload) => api(`/meetings/${id}/reschedule`, { method: 'POST', body: JSON.stringify(payload) }),
-  cancel: (id, payload = {}) => api(`/meetings/${id}/cancel`, { method: 'POST', body: JSON.stringify(payload) }),
   listNotes: (id) => api(`/meetings/${id}/notes`),
   addNote: (id, body) => api(`/meetings/${id}/notes`, { method: 'POST', body: JSON.stringify({ body }) }),
   updateNote: (id, noteId, body) => api(`/meetings/${id}/notes/${noteId}`, { method: 'PUT', body: JSON.stringify({ body }) }),

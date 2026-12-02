@@ -12,7 +12,6 @@ import Badge from '../../components/ui/Badge'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import Pagination from '../../components/ui/Pagination'
 import TeamForm from './TeamForm'
-import FormattedText from '../../components/ui/FormattedText'
 
 export default function TeamList() {
   const { can } = useAuth()
@@ -73,7 +72,7 @@ export default function TeamList() {
     { key: 'name', header: 'Team', render: (t) => (
       <div>
         <p className="font-semibold text-ink-900 dark:text-white">{t.name}</p>
-        {t.description ? <FormattedText className="text-xs text-ink-400" text={t.description} /> : <p className="text-xs text-ink-400">—</p>}
+        <p className="text-xs text-ink-400">{t.description || '—'}</p>
       </div>
     ) },
     { key: 'users', header: 'Users', render: (t) => memberCount(t.name) },

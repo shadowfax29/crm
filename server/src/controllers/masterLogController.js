@@ -1,14 +1,7 @@
 import { query } from '../config/db.js'
 import { asyncHandler } from '../middleware/errorHandler.js'
-import { parsePagination, paginationMeta, pageMeta } from '../utils/pagination.js'
+import { parsePagination, paginationMeta } from '../utils/pagination.js'
 import { EXCLUDED_LOG_ACTIONS } from '../utils/activityLog.js'
-import { cached } from '../utils/cache.js'
-import { cachedCount } from '../utils/cachedCount.js'
-import { searchCondition } from '../utils/search.js'
-import { ensureSchemaFeatures } from '../utils/schemaFeatures.js'
-
-const FACET_TTL_MS = 10 * 60 * 1000
-const FACET_STALE_MS = 24 * 60 * 60 * 1000
 
 function isRootOnly(user) {
   return !!(user?.isRoot)
@@ -53,31 +46,12 @@ export const listMasterLog = asyncHandler(async (req, res) => {
     params.to = `${to} 23:59:59`
   }
   if (q) {
-    await ensureSchemaFeatures()
-    // Free-text fields go through the full-text index. Module/action names
-    // and user email/role name are tiny lists — matched here in memory and
-    // turned into exact IN lists, so the 1M+ row table isn't scanned for them.
-    const needle = String(q).toLowerCase()
-    const facets = await cached('facets:master-log', FACET_TTL_MS, buildMasterLogFacets, { staleMs: FACET_STALE_MS })
-    const modules = facets.modules.filter((m) => String(m).toLowerCase().includes(needle))
-    const actions = facets.actions.filter((a) => String(a).toLowerCase().includes(needle))
-    const actorRows = await query(
-      `SELECT u.id FROM users u LEFT JOIN roles r ON r.id = u.role_id WHERE u.email LIKE :qa OR r.name LIKE :qa`,
-      { qa: `%${q}%` }
-    )
-    const ors = [searchCondition({
-      index: 'ft_act_search', matchCols: 'a.detail, a.record_label, a.actor, a.record_id',
-      likeCols: ['a.detail', 'a.record_label', 'a.actor', 'a.record_id'], q, params, key: 'q',
-    })]
-    const addIn = (col, values, key) => {
-      if (!values.length) return
-      values.forEach((v, i) => { params[`${key}${i}`] = v })
-      ors.push(`${col} IN (${values.map((_, i) => `:${key}${i}`).join(',')})`)
-    }
-    addIn('a.module', modules, 'qmod')
-    addIn('a.action', actions, 'qact')
-    addIn('a.actor_id', actorRows.map((r) => r.id), 'qusr')
-    where += ` AND (${ors.join(' OR ')})`
+    where += ` AND (
+      a.detail LIKE :q OR a.record_label LIKE :q OR a.actor LIKE :q
+      OR a.module LIKE :q OR a.action LIKE :q OR a.record_id LIKE :q
+      OR u.email LIKE :q OR r.name LIKE :q
+    )`
+    params.q = `%${q}%`
   }
 
   const fromJoin = `
@@ -86,12 +60,8 @@ export const listMasterLog = asyncHandler(async (req, res) => {
     LEFT JOIN roles r ON r.id = u.role_id
   `
 
-  // activities grows by every action in the CRM (1M+ rows) — count cached
-  // briefly per filter instead of re-counting the whole table on every page.
-  // users/roles joins only matter when filtering by role or searching
-  // email/role name — skipping them makes the count ~3x faster.
-  const countFrom = roleId ? fromJoin : ' FROM activities a '
-  const total = await cachedCount('activities', `SELECT COUNT(*) AS total ${countFrom} ${where}`, params)
+  const countRows = await query(`SELECT COUNT(*) AS total ${fromJoin} ${where}`, params)
+  const total = countRows[0]?.total || 0
 
   const rows = await query(
     `SELECT
@@ -99,55 +69,54 @@ export const listMasterLog = asyncHandler(async (req, res) => {
       a.actor, a.actor_id, a.created_at,
       u.email AS actor_email, u.team AS actor_team, u.title AS actor_title,
       r.id AS role_id, r.name AS role_name
-     FROM (SELECT a.id ${countFrom} ${where} ORDER BY a.created_at DESC LIMIT ${pageSize} OFFSET ${offset}) page
-     JOIN activities a ON a.id = page.id
-     LEFT JOIN users u ON u.id = a.actor_id
-     LEFT JOIN roles r ON r.id = u.role_id
-     ORDER BY a.created_at DESC`,
+     ${fromJoin}
+     ${where}
+     ORDER BY a.created_at DESC
+     LIMIT ${pageSize} OFFSET ${offset}`,
     params
   )
 
-  const facets = await cached('facets:master-log', FACET_TTL_MS, buildMasterLogFacets, { staleMs: FACET_STALE_MS })
+  const [users, roles, modules, actions] = await Promise.all([
+    query(
+      `SELECT DISTINCT u.id, u.name, u.email, u.team
+       FROM activities a
+       JOIN users u ON u.id = a.actor_id
+       ORDER BY u.name`
+    ),
+    query(
+      `SELECT DISTINCT r.id, r.name
+       FROM activities a
+       JOIN users u ON u.id = a.actor_id
+       JOIN roles r ON r.id = u.role_id
+       ORDER BY r.name`
+    ),
+    query(
+      `SELECT DISTINCT module AS v FROM activities
+       WHERE module IS NOT NULL AND module <> ''
+       ORDER BY v`
+    ),
+    query(
+      `SELECT DISTINCT action AS v FROM activities
+       WHERE action IS NOT NULL AND action <> ''
+         AND LOWER(action) NOT IN (${[...EXCLUDED_LOG_ACTIONS].map((x) => `'${x}'`).join(',')})
+       ORDER BY v`
+    ),
+  ])
+
+  // Also include all roles/users for filter dropdowns even if no activity yet
+  const allUsers = await query(
+    `SELECT id, name, email, team FROM users WHERE status = 'Active' ORDER BY name`
+  )
+  const allRoles = await query(`SELECT id, name FROM roles ORDER BY name`)
 
   res.json({
     data: rows,
-    facets,
-    ...pageMeta(total, page, pageSize, offset, rows.length),
+    facets: {
+      users: allUsers.length ? allUsers : users,
+      roles: allRoles.length ? allRoles : roles,
+      modules: modules.map((r) => r.v),
+      actions: actions.map((r) => r.v),
+    },
+    ...paginationMeta(total, page, pageSize),
   })
 })
-
-/** Filter options for the Master Log — the module/action lists scan the whole
- * activities table, so they're cached and shared (see listMasterLog). */
-export async function buildMasterLogFacets() {
-  const excluded = [...EXCLUDED_LOG_ACTIONS].map((x) => `'${x}'`).join(',')
-  const modules = await query(
-    `SELECT DISTINCT module AS v FROM activities
-     WHERE module IS NOT NULL AND module <> ''
-     ORDER BY v`
-  )
-  const actions = await query(
-    `SELECT DISTINCT action AS v FROM activities
-     WHERE action IS NOT NULL AND action <> ''
-       AND LOWER(action) NOT IN (${excluded})
-     ORDER BY v`
-  )
-  // All active users/roles for the dropdowns, even ones with no activity yet.
-  // Only falls back to "users/roles seen in activities" (two more full-table
-  // scans) if those lists are somehow empty.
-  let users = await query(`SELECT id, name, email, team FROM users WHERE status = 'Active' ORDER BY name`)
-  let roles = await query(`SELECT id, name FROM roles ORDER BY name`)
-  if (!users.length) {
-    users = await query(
-      `SELECT DISTINCT u.id, u.name, u.email, u.team
-       FROM activities a JOIN users u ON u.id = a.actor_id ORDER BY u.name`
-    )
-  }
-  if (!roles.length) {
-    roles = await query(
-      `SELECT DISTINCT r.id, r.name
-       FROM activities a JOIN users u ON u.id = a.actor_id JOIN roles r ON r.id = u.role_id
-       ORDER BY r.name`
-    )
-  }
-  return { users, roles, modules: modules.map((r) => r.v), actions: actions.map((r) => r.v) }
-}

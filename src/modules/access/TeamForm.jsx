@@ -51,8 +51,8 @@ export default function TeamForm({ open, onClose, onSubmit, initial }) {
           </FormField>
           <FormField label="Status">
             <Select value={status} onChange={(e) => setStatus(e.target.value)}>
-              <option value="Active">Active</option>
-              <option value="Inactive">Inactive</option>
+              <option>Active</option>
+              <option>Inactive</option>
             </Select>
           </FormField>
         </div>

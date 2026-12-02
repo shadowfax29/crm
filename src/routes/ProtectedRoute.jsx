@@ -1,4 +1,4 @@
-import React, { Suspense } from 'react'
+import React from 'react'
 import { Navigate, Outlet } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import AppShell from '../components/layout/AppShell'
@@ -15,11 +15,5 @@ export default function ProtectedRoute({ children, module, action = 'view' }) {
   if (module && !can(module, action)) {
     return <AppShell><Forbidden /></AppShell>
   }
-  // Suspense inside the shell: while a page's code chunk downloads, the
-  // sidebar/header stay on screen and only the content area shows a loader.
-  return (
-    <AppShell>
-      <Suspense fallback={<Loader label="Loading…" />}>{children || <Outlet />}</Suspense>
-    </AppShell>
-  )
+  return <AppShell>{children || <Outlet />}</AppShell>
 }

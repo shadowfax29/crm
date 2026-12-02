@@ -62,8 +62,8 @@ export default function RoleForm({ open, onClose, onSubmit, initial }) {
           </FormField>
           <FormField label="Status">
             <Select value={status} onChange={(e) => setStatus(e.target.value)} disabled={locked}>
-              <option value="Active">Active</option>
-              <option value="Inactive">Inactive</option>
+              <option>Active</option>
+              <option>Inactive</option>
             </Select>
           </FormField>
           <FormField label="Team" hint="Which team this role belongs to — filters the Role list when creating a user">

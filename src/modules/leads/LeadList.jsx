@@ -75,10 +75,10 @@ export default function LeadList() {
     { key: 'assigned_to_name', header: 'Assigned to', main: true, render: (r) => (
       r.assigned_to_name ? `${r.assigned_to_name}${r.assigned_team ? ` · ${r.assigned_team}` : ''}` : '—'
     ) },
-    { key: 'created_at', header: 'Created', main: true, render: (r) => formatDate(r.created_at) },
-    { key: 'created_by_name', header: 'Lead Owner', main: true, render: (r) => r.created_by_name || '—' },
-    { key: 'publisher_country', header: 'Country', main: true, render: (r) => r.publisher_country || '—' },
-    { key: 'company_id', header: 'Company ID', main: true, render: (r) => (
+    { key: 'created_at', header: 'Created', main: false, render: (r) => formatDate(r.created_at) },
+    { key: 'created_by_name', header: 'Lead Owner', main: false, render: (r) => r.created_by_name || '—' },
+    { key: 'publisher_country', header: 'Country', main: false, render: (r) => r.publisher_country || '—' },
+    { key: 'company_id', header: 'Company ID', main: false, render: (r) => (
       r.company_id ? (
         <button type="button" className="text-xs text-brand-600 hover:underline" onClick={(e) => { e.stopPropagation(); navigate(`/companies/${r.company_id}`) }}>
           {r.company_id}

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Pencil, Trash2, Info, UserSquare2, UserPlus, Link as LinkIcon, StickyNote, CalendarClock, XCircle } from 'lucide-react'
+import { Pencil, Trash2, Info, UserSquare2, UserPlus, Link as LinkIcon, StickyNote } from 'lucide-react'
 import { meetingApi, usersApi } from '../../api/client'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
@@ -20,11 +20,11 @@ import MeetingForm from './MeetingForm'
 import NoteItem from '../../components/NoteItem'
 import NotFound from '../../pages/NotFound'
 import { formatDateTime, formatDate } from '../../utils/date'
-import FormattedText from '../../components/ui/FormattedText'
-import { RescheduleMeetingModal, CancelMeetingDialog, canRescheduleMeeting, canCancelMeeting, editableStatusOptions } from './MeetingActionDialogs'
-// Same SD + AM team list as the create form.
+import { MEETING_STATUSES } from '../../constants/options'
+
+// Same title restriction as the create form — no team picker, just a flat
 // list of eligible users.
-const ASSIGNABLE_TEAMS = 'SD,AM'
+const ASSIGNABLE_TITLES = 'SDM,SDR,AM'
 
 // Matches LeadDetail's explicit Edit -> Update pattern: status doesn't
 // change until the user confirms, no auto-save on select.
@@ -66,8 +66,6 @@ export default function MeetingDetail() {
   const [editingStatus, setEditingStatus] = useState(false)
   const [editStatus, setEditStatus] = useState('')
   const [savingStatus, setSavingStatus] = useState(false)
-  const [rescheduleOpen, setRescheduleOpen] = useState(false)
-  const [cancelOpen, setCancelOpen] = useState(false)
 
   const load = async () => {
     try {
@@ -89,7 +87,7 @@ export default function MeetingDetail() {
 
   useEffect(() => {
     if (!assignOpen) return
-    usersApi.list({ team: ASSIGNABLE_TEAMS }).then((r) => setAssignableUsers(r.data || [])).catch(() => setAssignableUsers([]))
+    usersApi.list({ title: ASSIGNABLE_TITLES }).then((r) => setAssignableUsers(r.data || [])).catch(() => setAssignableUsers([]))
     setAssigneeIds(assignees.map((a) => a.user_id))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assignOpen])
@@ -191,13 +189,7 @@ export default function MeetingDetail() {
           <div className="flex items-center gap-2.5"><h1 className="text-xl font-extrabold uppercase tracking-[-0.02em] text-ink-900 dark:text-white">{meeting.title}</h1><Badge>{meeting.status}</Badge></div>
           <p className="mt-0.5 text-sm text-ink-500 dark:text-ink-400">{formatDateTime(meeting.date_time)} · {meeting.meeting_type || '—'} · {meeting.meeting_variant || '—'}</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {can('meetings', 'edit') && canRescheduleMeeting(meeting) && (
-            <Button icon={CalendarClock} onClick={() => setRescheduleOpen(true)}>Reschedule</Button>
-          )}
-          {can('meetings', 'edit') && canCancelMeeting(meeting) && (
-            <Button variant="dangerGhost" icon={XCircle} onClick={() => setCancelOpen(true)}>Cancel Meeting</Button>
-          )}
+        <div className="flex gap-2">
           {meeting.meeting_variant === 'Meeting Link' && meeting.meeting_link && (
             <Button variant="secondary" icon={LinkIcon} onClick={() => window.open(meeting.meeting_link, '_blank', 'noopener')}>Join</Button>
           )}
@@ -219,7 +211,7 @@ export default function MeetingDetail() {
             <CardBody>
               {editingStatus && (
                 <div className="mb-4 space-y-3 border-b border-ink-100 dark:border-white/10 pb-4">
-                  <EditableField label="Status" value={editStatus} options={editableStatusOptions(meeting.status)} onChange={setEditStatus} />
+                  <EditableField label="Status" value={editStatus} options={MEETING_STATUSES} onChange={setEditStatus} />
                   <div className="flex gap-2">
                     <Button size="sm" loading={savingStatus} onClick={saveStatusEdit}>Update</Button>
                     <Button size="sm" variant="secondary" onClick={() => setEditingStatus(false)}>Cancel</Button>
@@ -232,15 +224,14 @@ export default function MeetingDetail() {
                 { label: 'Purpose', value: meeting.meeting_type },
                 { label: 'Variant', value: meeting.meeting_variant },
                 ...(meeting.meeting_variant === 'Meeting Link' ? [{ label: 'Meeting Link', value: meeting.meeting_link }] : []),
-                { label: 'Date & Time', value: formatDateTime(meeting.date_time) },
-                ...(meeting.status === 'Rescheduled' && meeting.follow_up_date ? [{ label: 'Follow-up Date', value: formatDate(meeting.follow_up_date) }] : []),
+                ...(meeting.status === 'Rescheduled' ? [{ label: 'Follow-up Date', value: formatDate(meeting.follow_up_date) }] : []),
                 { label: 'Assigned To', value: assignees.length ? assignees.map((a) => `${a.user_name}${a.user_team ? ` (${a.user_team})` : ''}`).join(', ') : 'Unassigned' },
                 { label: 'Created', value: `${formatDate(meeting.created_at)} by ${meeting.created_by_name}` },
               ]} />
               {meeting.notes && (
                 <div className="mt-4 border-t border-ink-100 dark:border-white/10 pt-4">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-ink-400 dark:text-ink-500">Notes / Context</p>
-                  <FormattedText className="mt-1 text-sm text-ink-700 dark:text-ink-200" text={meeting.notes} />
+                  <p className="text-xs font-semibold uppercase tracking-wide text-ink-400 dark:text-ink-500">Initial Notes</p>
+                  <p className="mt-1 whitespace-pre-wrap text-sm text-ink-700 dark:text-ink-200">{meeting.notes}</p>
                 </div>
               )}
             </CardBody>
@@ -258,12 +249,6 @@ export default function MeetingDetail() {
                     <p><span className="text-ink-400">Contact No:</span> {poc.country_code || ''} {poc.contact_no || '—'}</p>
                   </div>
                 )}
-                {meeting.lead_context && (
-                  <div className="border-t border-ink-100 dark:border-white/10 pt-3">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-ink-400 dark:text-ink-500">Lead Context / Description</p>
-                    <FormattedText className="mt-1 text-sm text-ink-700 dark:text-ink-200" text={meeting.lead_context} />
-                  </div>
-                )}
               </CardBody>
             </Card>
           )}
@@ -273,7 +258,7 @@ export default function MeetingDetail() {
             <CardBody>
               {can('meetings', 'edit') && (
                 <div className="mb-4 space-y-2">
-                  <Textarea rows={4} value={newNote} onChange={(e) => setNewNote(e.target.value)} placeholder="Add a note about this meeting…" />
+                  <Textarea rows={2} value={newNote} onChange={(e) => setNewNote(e.target.value)} placeholder="Add a note about this meeting…" />
                   <Button size="sm" loading={addingNote} onClick={submitNote}>Add Note</Button>
                 </div>
               )}
@@ -291,8 +276,6 @@ export default function MeetingDetail() {
       </div>
 
       <MeetingForm open={editOpen} onClose={() => setEditOpen(false)} onSubmit={handleUpdate} initial={meeting} initialAssignees={assignees} user={user} />
-      <RescheduleMeetingModal open={rescheduleOpen} meeting={meeting} onClose={() => setRescheduleOpen(false)} onDone={load} />
-      <CancelMeetingDialog open={cancelOpen} meeting={meeting} onClose={() => setCancelOpen(false)} onDone={load} onReschedule={() => setRescheduleOpen(true)} />
       <ConfirmDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} onConfirm={handleDelete} title="Delete this meeting?" description={`"${meeting.title}" will be permanently removed.`} />
 
       <Modal
@@ -318,7 +301,7 @@ export default function MeetingDetail() {
                   onChange={() => toggleAssignee(m.id)}
                   className="h-4 w-4 rounded border-ink-300 dark:border-white/10 text-brand-600 dark:text-brand-400 focus-ring"
                 />
-                {m.name}{m.title ? ` · ${m.title}` : ` · ${m.team}`}
+                {m.name} · {m.title}
               </label>
             ))}
           </div>

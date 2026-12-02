@@ -18,9 +18,9 @@ import MeetingForm from '../meetings/MeetingForm'
 import InsertionOrderForm from '../insertionOrders/InsertionOrderForm'
 import AssignDialog from '../../components/AssignDialog'
 import EmailThread from '../../components/EmailThread'
+import SigningProcedure from '../../components/SigningProcedure'
 import NotFound from '../../pages/NotFound'
 import { formatDate, formatDateTime } from '../../utils/date'
-import FormattedText from '../../components/ui/FormattedText'
 
 const DEAL_STAGES = ['Lead - Assigned', 'In-discussion', 'Won', 'Gone Cold', 'Lost', 'Reassigned']
 
@@ -171,7 +171,7 @@ export default function DealDetail() {
               {deal.notes && (
                 <div className="mt-4 border-t border-ink-100 dark:border-white/10 pt-4">
                   <p className="text-xs font-semibold uppercase tracking-wide text-ink-400 dark:text-ink-500">Notes</p>
-                  <FormattedText className="mt-1 text-sm text-ink-700 dark:text-ink-200" text={deal.notes} />
+                  <p className="mt-1 text-sm text-ink-700 dark:text-ink-200">{deal.notes}</p>
                 </div>
               )}
             </CardBody>
@@ -202,6 +202,8 @@ export default function DealDetail() {
             )}
           />
           )}
+
+          <SigningProcedure deal={deal} ios={ios} />
 
           <EmailThread deal={deal} onLogged={refresh} />
         </div>

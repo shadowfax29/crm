@@ -90,8 +90,6 @@ export default function MasterDataList() {
   const navigate = useNavigate()
   const [rows, setRows] = useState([])
   const [total, setTotal] = useState(0)
-  // Server sends totalEstimated when an exact count over a huge filter was too slow.
-  const [totalEstimated, setTotalEstimated] = useState(false)
   const [page, setPage] = useState(1)
   const [pageCount, setPageCount] = useState(1)
   const [pageSize, setPageSize] = useState(10)
@@ -206,7 +204,6 @@ export default function MasterDataList() {
       if (seq !== requestSeq.current) return
       setRows(res.data || [])
       setTotal(res.total || 0)
-      setTotalEstimated(!!res.totalEstimated)
       setPageCount(res.pageCount || 1)
       setPage(res.page || p)
       if (res.pageSize) setPageSize(res.pageSize)
@@ -225,9 +222,9 @@ export default function MasterDataList() {
   // page/filter change. See getMasterDataFacets in masterController.js for
   // why bundling these into every list call was the actual cause of
   // "Failed to fetch" at real data scale.
-  const loadFacets = async (fresh = false) => {
+  const loadFacets = async () => {
     try {
-      const res = await masterApi.facets(fresh)
+      const res = await masterApi.facets()
       if (res.facets) setFacets(res.facets)
     } catch (err) {
       toast.error(err.message)
@@ -309,9 +306,7 @@ export default function MasterDataList() {
       const res = await masterApi.upload(file)
       toast.success(res.message || 'Upload complete')
       if (res.errorCsv) downloadCsv(res.errorFileName || 'upload-errors.csv', res.errorCsv)
-      await load(1)
-      // New uploads can add new filter values — rebuild them in the background.
-      loadFacets(true)
+      await Promise.all([load(1), loadFacets()])
     } catch (err) {
       toast.error(err.message)
       if (err.data?.errorCsv) downloadCsv(err.data.errorFileName || 'upload-errors.csv', err.data.errorCsv)
@@ -382,7 +377,7 @@ export default function MasterDataList() {
         />
         <TableLoadingBar loading={loading} />
         <Table columns={visibleColumns} data={rows} emptyTitle="No master data yet — upload an Excel file" fixedHeight visibleRows={10} />
-        <Pagination page={page} pageCount={pageCount} total={total} estimated={totalEstimated} pageSize={pageSize} onChange={(p) => load(p)} onPageSizeChange={(size) => { setPageSize(size); load(1, size) }} />
+        <Pagination page={page} pageCount={pageCount} total={total} pageSize={pageSize} onChange={(p) => load(p)} onPageSizeChange={(size) => { setPageSize(size); load(1, size) }} />
       </Card>
       <ConfirmDialog
         open={!!deleteTarget}

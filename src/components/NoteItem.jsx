@@ -3,7 +3,6 @@ import { Pencil, Check, X } from 'lucide-react'
 import Button from './ui/Button'
 import Textarea from './ui/Textarea'
 import { timeAgo } from '../utils/date'
-import FormattedText from './ui/FormattedText'
 
 /** One timestamped note in an append-only notes list (Leads, Meetings, …) —
  * anyone can add a note, only its author (or Root) can edit it in place. */
@@ -32,14 +31,14 @@ export default function NoteItem({ note, currentUserId, onSave }) {
       </div>
       {editing ? (
         <div className="mt-2 space-y-2">
-          <Textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} />
+          <Textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} />
           <div className="flex gap-2">
             <Button size="sm" icon={Check} onClick={save}>Save</Button>
             <Button size="sm" variant="secondary" icon={X} onClick={() => { setEditing(false); setText(note.body) }}>Cancel</Button>
           </div>
         </div>
       ) : (
-        <FormattedText className="mt-1.5 text-sm text-ink-700 dark:text-ink-200" text={note.body} />
+        <p className="mt-1.5 whitespace-pre-wrap text-sm text-ink-700 dark:text-ink-200">{note.body}</p>
       )}
     </li>
   )

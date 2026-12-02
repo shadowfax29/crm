@@ -23,6 +23,8 @@ const STATUS_COLOR = {
   'Sent to Publisher': 'blue', 'Publisher Approval': 'amber', 'Publisher Signed': 'green', Stored: 'teal',
   'Left Org': 'red', OOO: 'amber',
   High: 'green', Medium: 'amber', Low: 'slate',
+  // Zoho Sign statuses
+  Sending: 'blue', 'In Progress': 'amber', Declined: 'red', Recalled: 'red', Expired: 'red', Error: 'red',
 }
 
 export default function Badge({ children, color, dot = true, className = '' }) {

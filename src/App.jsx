@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { STORAGE_KEYS, seedIfEmpty, replaceAll } from './utils/storage'
 import { seedActivities, seedEmailThreads, DATA_SEED_VERSION } from './data/seed'
@@ -8,43 +8,40 @@ import SessionExpiredModal from './components/SessionExpiredModal'
 
 import Login from './pages/Login'
 import ResetPassword from './pages/ResetPassword'
+import Dashboard from './pages/Dashboard'
+import Security from './pages/Security'
+import NotFound from './pages/NotFound'
 
-// Each page is its own JS chunk, downloaded only when that page is opened —
-// the first load no longer ships every module's code.
-const Dashboard = lazy(() => import('./pages/Dashboard'))
-const Security = lazy(() => import('./pages/Security'))
-const NotFound = lazy(() => import('./pages/NotFound'))
-const MasterDataList = lazy(() => import('./modules/masterData/MasterDataList'))
-const CompanyList = lazy(() => import('./modules/companies/CompanyList'))
-const CompanyDetail = lazy(() => import('./modules/companies/CompanyDetail'))
-const StrategyList = lazy(() => import('./modules/strategies/StrategyList'))
-const StrategyDetail = lazy(() => import('./modules/strategies/StrategyDetail'))
-const LeadList = lazy(() => import('./modules/leads/LeadList'))
-const LeadDetail = lazy(() => import('./modules/leads/LeadDetail'))
-const ContactList = lazy(() => import('./modules/contacts/ContactList'))
-const ContactDetail = lazy(() => import('./modules/contacts/ContactDetail'))
-const AccountList = lazy(() => import('./modules/accounts/AccountList'))
-const AccountDetail = lazy(() => import('./modules/accounts/AccountDetail'))
-const DealList = lazy(() => import('./modules/deals/DealList'))
-const DealDetail = lazy(() => import('./modules/deals/DealDetail'))
-const MeetingList = lazy(() => import('./modules/meetings/MeetingList'))
-const MeetingDetail = lazy(() => import('./modules/meetings/MeetingDetail'))
-const LiveAccountList = lazy(() => import('./modules/liveAccounts/LiveAccountList'))
-const LiveAccountDetail = lazy(() => import('./modules/liveAccounts/LiveAccountDetail'))
-const InsertionOrderList = lazy(() => import('./modules/insertionOrders/InsertionOrderList'))
-const InsertionOrderDetail = lazy(() => import('./modules/insertionOrders/InsertionOrderDetail'))
-const AccessLayout = lazy(() => import('./modules/access/AccessLayout'))
-const RoleList = lazy(() => import('./modules/access/RoleList'))
-const UserList = lazy(() => import('./modules/access/UserList'))
-const TeamList = lazy(() => import('./modules/access/TeamList'))
-const SecurityAdminList = lazy(() => import('./modules/access/SecurityAdminList'))
-const MasterLogList = lazy(() => import('./modules/masterLog/MasterLogList'))
-const WebsiteInquiryList = lazy(() => import('./modules/websiteInquiries/WebsiteInquiryList'))
-const PublisherReferralList = lazy(() => import('./modules/publisherReferrals/PublisherReferralList'))
-const NewsletterSubscriberList = lazy(() => import('./modules/newsletter/NewsletterSubscriberList'))
-const PocDeliveryList = lazy(() => import('./modules/pocDelivery/PocDeliveryList'))
-const TappedInExtension = lazy(() => import('./modules/tools/TappedInExtension'))
-
+import MasterDataList from './modules/masterData/MasterDataList'
+import CompanyList from './modules/companies/CompanyList'
+import CompanyDetail from './modules/companies/CompanyDetail'
+import StrategyList from './modules/strategies/StrategyList'
+import StrategyDetail from './modules/strategies/StrategyDetail'
+import LeadList from './modules/leads/LeadList'
+import LeadDetail from './modules/leads/LeadDetail'
+import ContactList from './modules/contacts/ContactList'
+import ContactDetail from './modules/contacts/ContactDetail'
+import AccountList from './modules/accounts/AccountList'
+import AccountDetail from './modules/accounts/AccountDetail'
+import DealList from './modules/deals/DealList'
+import DealDetail from './modules/deals/DealDetail'
+import MeetingList from './modules/meetings/MeetingList'
+import MeetingDetail from './modules/meetings/MeetingDetail'
+import LiveAccountList from './modules/liveAccounts/LiveAccountList'
+import LiveAccountDetail from './modules/liveAccounts/LiveAccountDetail'
+import InsertionOrderList from './modules/insertionOrders/InsertionOrderList'
+import InsertionOrderDetail from './modules/insertionOrders/InsertionOrderDetail'
+import AccessLayout from './modules/access/AccessLayout'
+import RoleList from './modules/access/RoleList'
+import UserList from './modules/access/UserList'
+import TeamList from './modules/access/TeamList'
+import SecurityAdminList from './modules/access/SecurityAdminList'
+import MasterLogList from './modules/masterLog/MasterLogList'
+import WebsiteInquiryList from './modules/websiteInquiries/WebsiteInquiryList'
+import PublisherReferralList from './modules/publisherReferrals/PublisherReferralList'
+import NewsletterSubscriberList from './modules/newsletter/NewsletterSubscriberList'
+import PocDeliveryList from './modules/pocDelivery/PocDeliveryList'
+import TappedInExtension from './modules/tools/TappedInExtension'
 
 // Every CRM entity (leads, contacts, accounts, deals, live accounts,
 // insertion orders, roles, users) now lives in the backend DB — see
@@ -76,7 +73,6 @@ export default function App() {
   return (
     <>
     <SessionExpiredModal />
-    <Suspense fallback={<Loader label="Loading…" />}>
     <Routes>
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
       <Route path="/login" element={<Login />} />
@@ -136,7 +132,6 @@ export default function App() {
 
       <Route path="*" element={<ProtectedRoute><NotFound /></ProtectedRoute>} />
     </Routes>
-    </Suspense>
     </>
   )
 }

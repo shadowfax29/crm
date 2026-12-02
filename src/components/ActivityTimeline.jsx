@@ -31,7 +31,7 @@ export default function ActivityTimeline({ activities }) {
                     <Icon size={13} />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="whitespace-pre-wrap break-words text-sm text-ink-700 dark:text-ink-200">{a.detail}</p>
+                    <p className="text-sm text-ink-700 dark:text-ink-200">{a.detail}</p>
                     <p className="text-xs text-ink-400 dark:text-ink-500">{a.actor} · {timeAgo(a.createdAt || a.created_at)}</p>
                   </div>
                 </li>

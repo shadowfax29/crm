@@ -2,7 +2,7 @@ import React, { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 
-export default function Modal({ open, onClose, title, subtitle, children, footer, size = 'md' }) {
+export default function Modal({ open, onClose, title, subtitle, children, footer, size = 'md', noPadding = false }) {
   useEffect(() => {
     if (!open) return
     const onKey = (e) => e.key === 'Escape' && onClose?.()
@@ -16,7 +16,7 @@ export default function Modal({ open, onClose, title, subtitle, children, footer
 
   if (!open) return null
 
-  const widths = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-5xl' }
+  const widths = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-5xl', '2xl': 'max-w-7xl', full: 'max-w-[96vw]' }
 
   // Rendered via a portal straight to <body> — not inline in the page tree.
   // AppShell's route-content wrapper carries the "rise" entrance animation
@@ -41,7 +41,7 @@ export default function Modal({ open, onClose, title, subtitle, children, footer
             <X size={18} />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
+        <div className={`min-h-0 flex-1 ${noPadding ? 'overflow-hidden flex' : 'overflow-y-auto px-6 py-5'}`}>{children}</div>
         {footer && <div className="flex shrink-0 items-center justify-end gap-2 border-t border-ink-100 dark:border-white/10 px-6 py-4">{footer}</div>}
       </div>
     </div>

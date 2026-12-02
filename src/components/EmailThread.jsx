@@ -11,7 +11,6 @@ import Select from './ui/Select'
 import FormField from './ui/FormField'
 import EmptyState from './ui/EmptyState'
 import { formatDateTime } from '../utils/date'
-import FormattedText from './ui/FormattedText'
 
 export default function EmailThread({ deal, onLogged }) {
   const { user, can } = useAuth()
@@ -68,7 +67,7 @@ export default function EmailThread({ deal, onLogged }) {
                 </div>
                 {m.subject && <p className="mt-1 text-xs font-medium text-ink-500">{m.subject}</p>}
                 {m.toEmail && <p className="text-[11px] text-ink-400">To: {m.toEmail}</p>}
-                <FormattedText className="mt-1.5 text-sm text-ink-700 dark:text-ink-200" text={m.body} />
+                <p className="mt-1.5 whitespace-pre-wrap text-sm text-ink-700 dark:text-ink-200">{m.body}</p>
               </li>
             ))}
           </ol>

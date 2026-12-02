@@ -22,7 +22,6 @@ import NoteItem from '../../components/NoteItem'
 import NotFound from '../../pages/NotFound'
 import { formatDate } from '../../utils/date'
 import { LEAD_CHANNELS, LEAD_CHANNEL_COLORS, LEAD_SOURCES, LEAD_INVENTORY_TYPES, COUNTRIES } from '../../constants/options'
-import FormattedText from '../../components/ui/FormattedText'
 
 const LEAD_STATUSES = ['Lead - Assigned', 'In-discussion', 'Gone Cold', 'Lost', 'Junk', 'Not Qualified', 'Reassigned', 'Converted', 'ReOpened']
 const TEAM_LABELS = { BD: 'Business Development', SD: 'Sales Development', AM: 'Account Manager' }
@@ -343,7 +342,7 @@ export default function LeadDetail() {
               {lead.comment && (
                 <div className="mt-4 border-t border-ink-100 dark:border-white/10 pt-4">
                   <p className="text-xs font-semibold uppercase tracking-wide text-ink-400 dark:text-ink-500">Context / Description</p>
-                  <FormattedText className="mt-1 text-sm text-ink-700 dark:text-ink-200" text={lead.comment} />
+                  <p className="mt-1 text-sm text-ink-700 dark:text-ink-200">{lead.comment}</p>
                 </div>
               )}
             </CardBody>
@@ -354,7 +353,7 @@ export default function LeadDetail() {
             <CardBody>
               {can('leads', 'edit') && (
                 <div className="mb-4 space-y-2">
-                  <Textarea rows={4} value={newNote} onChange={(e) => setNewNote(e.target.value)} placeholder="Add a note about this lead…" />
+                  <Textarea rows={2} value={newNote} onChange={(e) => setNewNote(e.target.value)} placeholder="Add a note about this lead…" />
                   <Button size="sm" loading={addingNote} onClick={submitNote}>Add Note</Button>
                 </div>
               )}
@@ -391,12 +390,7 @@ export default function LeadDetail() {
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-ink-800 dark:text-ink-100">{m.title}</p>
                   <p className="text-xs text-ink-400 dark:text-ink-500">{formatDate(m.date_time)} · {m.meeting_type || '—'}</p>
-                  {m.notes && (
-                    <div className="mt-1 text-xs text-ink-500 dark:text-ink-400">
-                      <span className="font-semibold">MOM:</span>
-                      <FormattedText className="mt-0.5" text={m.notes} />
-                    </div>
-                  )}
+                  {m.notes && <p className="mt-1 truncate text-xs text-ink-500 dark:text-ink-400">MOM: {m.notes}</p>}
                 </div>
                 <Badge>{m.status}</Badge>
               </button>

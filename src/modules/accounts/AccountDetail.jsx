@@ -22,7 +22,6 @@ import MeetingForm from '../meetings/MeetingForm'
 import AssignDialog from '../../components/AssignDialog'
 import NotFound from '../../pages/NotFound'
 import { formatDate, formatDateTime } from '../../utils/date'
-import FormattedText from '../../components/ui/FormattedText'
 
 export default function AccountDetail() {
   const { id } = useParams()
@@ -177,13 +176,13 @@ export default function AccountDetail() {
               {account.status === 'Lost' && account.lost_reason && (
                 <div className="mt-4 border-t border-ink-100 dark:border-white/10 pt-4">
                   <p className="text-xs font-semibold uppercase tracking-wide text-ink-400 dark:text-ink-500">Lost Reason</p>
-                  <FormattedText className="mt-1 text-sm text-ink-700 dark:text-ink-200" text={account.lost_reason} />
+                  <p className="mt-1 text-sm text-ink-700 dark:text-ink-200">{account.lost_reason}</p>
                 </div>
               )}
               {account.notes && (
                 <div className="mt-4 border-t border-ink-100 dark:border-white/10 pt-4">
                   <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink-400 dark:text-ink-500"><StickyNote size={12} /> Notes</p>
-                  <FormattedText className="mt-1 text-sm text-ink-700 dark:text-ink-200" text={account.notes} />
+                  <p className="mt-1 text-sm text-ink-700 dark:text-ink-200">{account.notes}</p>
                 </div>
               )}
             </CardBody>

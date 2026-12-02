@@ -1,644 +1,386 @@
-# TapMind CRM Project Documentation
+# TapMind CRM — Project Documentation
 
-## 1. Project Overview
+This is the narrative onboarding document: what the product does, how the pieces fit together,
+and the hard-won conventions. It is a companion to **[CLAUDE.md](./CLAUDE.md)**, not a
+replacement for it.
 
-TapMind CRM is an internal publisher/client relationship CRM built for Business Development, Sales Development, Technical Account Management, and Account Management workflows.
+> **Read CLAUDE.md first if you're opening a Claude Code / Claude agent session on this repo.**
+> CLAUDE.md is loaded automatically into every Claude Code session as its project instructions —
+> it is the precise, current reference for commands, file layout, and architectural rules, and it
+> is kept accurate. This document is the longer-form tour for a human (or an agent) building a
+> full mental model of the product before diving into code: the business workflows, a full module
+> tour, the database shape, and lessons learned the hard way. When you establish a new convention,
+> update CLAUDE.md (precise, auto-loaded) and this doc (narrative, for onboarding) together.
 
-The application tracks the full lifecycle:
+---
 
-```text
-Lead -> Contact + Account -> Deal -> Meetings -> Live Account -> Insertion Order
+## 1. What TapMind CRM is
+
+TapMind CRM is an **internal** tool — not customer-facing — used by TapMind's own Business
+Development (BD), Sales Development (SD), and Account Management (AM) teams to run the full
+lifecycle of acquiring and managing publisher/app-developer relationships (TapMind's clients are
+app/web publishers they monetize via ad mediation, not end consumers).
+
+The core lifecycle the whole app is built around:
+
+```
+Master Data (bulk upload) → Company → Lead → Account → Deal + Insertion Order → Live Account
 ```
 
-This is a Phase 1 frontend implementation. It uses browser `localStorage` for persistence through a service layer that can later be replaced by a backend such as Node.js plus Supabase/PostgreSQL.
-
-## 2. Technology Stack
-
-| Area | Technology |
-| --- | --- |
-| UI framework | React 18 |
-| Routing | React Router DOM 6 |
-| Build tool | Vite 5 |
-| Styling | Tailwind CSS 3 |
-| Icons | lucide-react |
-| Data persistence | Browser localStorage |
-| Package manager | npm |
-
-## 3. Getting Started
-
-Install dependencies:
-
-```bash
-npm install
-```
-
-Start the development server:
-
-```bash
-npm run dev
-```
-
-Default local URL:
-
-```text
-http://localhost:5173
-```
-
-Build for production:
-
-```bash
-npm run build
-```
-
-Preview the production build:
-
-```bash
-npm run preview
-```
-
-## 4. Demo Login
-
-All demo users use the same password:
-
-```text
-tapmind123
-```
-
-| Name | Email | Role | Team |
-| --- | --- | --- | --- |
-| Samarth Rao | samarth@tapmind.com | Account Manager | AM |
-| Priya Nair | priya@tapmind.com | BD Team Representative | BD |
-| Arjun Mehta | arjun@tapmind.com | SD Team Manager | SD |
-| Kavya Iyer | kavya@tapmind.com | TAM Representative | TAM |
-| Rahul Shah | rahul@tapmind.com | Account Management Representative | AM |
-
-Authentication is implemented in `src/context/AuthContext.jsx`. Passwords are hardcoded only for the Phase 1 demo and are not suitable for production.
-
-## 5. Application Modules
-
-The app contains 8 main modules:
-
-| Module | Purpose |
-| --- | --- |
-| Authentication | Demo user login, logout, and protected routes |
-| Dashboard | Pipeline summary, upcoming meetings, recent activity, and top accounts |
-| Leads | Track potential publishers before conversion |
-| Contacts | Track individual people related to accounts or leads |
-| Accounts | Main publisher/client organization records |
-| Deals | Track commercial opportunities and pipeline stages |
-| Meetings | Log publisher interactions and follow-ups |
-| Live Accounts | Track won accounts that are actively managed |
-| Insertion Orders | Track commercial IO details tied to deals and accounts |
-
-Each business module supports create, read, update, and delete operations. List pages include search, filtering, and pagination.
-
-## 6. Route Map
-
-Routes are defined in `src/App.jsx`.
-
-| Route | Screen |
-| --- | --- |
-| `/` | Redirects to `/dashboard` |
-| `/login` | Login page |
-| `/dashboard` | Dashboard |
-| `/leads` | Lead list |
-| `/leads/:id` | Lead detail |
-| `/contacts` | Contact list |
-| `/contacts/:id` | Contact detail |
-| `/accounts` | Account list |
-| `/accounts/:id` | Account detail |
-| `/deals` | Deal list and kanban |
-| `/deals/:id` | Deal detail |
-| `/meetings` | Meeting list |
-| `/meetings/:id` | Meeting detail |
-| `/live-accounts` | Live account list |
-| `/live-accounts/:id` | Live account detail |
-| `/insertion-orders` | Insertion order list |
-| `/insertion-orders/:id` | Insertion order detail |
-| `*` | Not found page inside the protected shell |
-
-All routes except `/login` are protected by `src/routes/ProtectedRoute.jsx`.
-
-## 7. Folder Structure
-
-```text
-src/
-  assets/                 Logo and favicon assets
-  components/             Shared UI and cross-module components
-    layout/               App shell, sidebar, topbar
-    ui/                   Reusable UI primitives
-  constants/              Users and dropdown option values
-  context/                Auth, theme, and toast providers
-  data/                   Seed data
-  modules/                CRM entity modules
-    accounts/
-    contacts/
-    deals/
-    insertionOrders/
-    leads/
-    liveAccounts/
-    meetings/
-  pages/                  Dashboard, login, and not found pages
-  routes/                 Route guard
-  services/               CRUD services and business rules
-  utils/                  Date, ID, and storage helpers
-```
-
-Root-level configuration files:
-
-| File | Purpose |
-| --- | --- |
-| `package.json` | Scripts and dependencies |
-| `vite.config.js` | Vite configuration |
-| `tailwind.config.js` | Tailwind theme, colors, and content paths |
-| `postcss.config.js` | PostCSS plugins |
-| `index.html` | HTML shell and initial theme bootstrapping |
-| `README.md` | Existing high-level project overview |
-
-## 8. Runtime Architecture
-
-The project follows a simple layered architecture:
-
-```text
-React pages/modules
-  -> services/index.js
-  -> services/createEntityService.js
-  -> utils/storage.js
-  -> browser localStorage
-```
-
-Important rule:
-
-```text
-Only src/utils/storage.js reads from or writes to localStorage directly.
-```
-
-This keeps data access isolated and makes a future backend migration easier.
-
-## 9. Service Layer
-
-Services are exported from `src/services/index.js`.
-
-| Service | Storage key | ID prefix | Label |
-| --- | --- | --- | --- |
-| `leadService` | `crm_leads` | `LEAD` | `companyName` |
-| `contactService` | `crm_contacts` | `CON` | `pocName` |
-| `accountService` | `crm_accounts` | `ACC` | `accountName` |
-| `dealService` | `crm_deals` | `DEAL` | `dealName` |
-| `meetingService` | `crm_meetings` | `MTG` | `title` |
-| `liveAccountService` | `crm_live_accounts` | `LA` | `accountName` |
-| `insertionOrderService` | `crm_insertion_orders` | `IO` | `id` |
-
-Each entity service exposes:
-
-| Method | Purpose |
-| --- | --- |
-| `list()` | Return all records |
-| `get(id)` | Return one record by ID |
-| `create(data, actor)` | Create a record with audit fields |
-| `update(id, patch, actor, detail?)` | Update a record and log activity |
-| `remove(id, actor, label?)` | Delete a record and log activity |
-
-The generic behavior is implemented in `src/services/createEntityService.js`.
-
-## 10. Data Persistence
-
-Data is stored in browser `localStorage`.
-
-Storage keys are defined in `src/utils/storage.js`:
-
-| Key constant | localStorage key |
-| --- | --- |
-| `users` | `crm_current_user` |
-| `leads` | `crm_leads` |
-| `contacts` | `crm_contacts` |
-| `accounts` | `crm_accounts` |
-| `deals` | `crm_deals` |
-| `meetings` | `crm_meetings` |
-| `liveAccounts` | `crm_live_accounts` |
-| `insertionOrders` | `crm_insertion_orders` |
-| `activities` | `crm_activities` |
-
-On application startup, `src/App.jsx` calls `bootstrap()`, which seeds each entity only if the related key is empty. Existing user edits are not overwritten on refresh.
-
-## 11. Seed Data
-
-Seed data lives in `src/data/seed.js`.
-
-The seed dataset includes interconnected records:
-
-| Entity | Seed count |
-| --- | --- |
-| Leads | 4 |
-| Contacts | 4 |
-| Accounts | 2 |
-| Deals | 3 |
-| Meetings | 4 |
-| Live Accounts | 1 |
-| Insertion Orders | 2 |
-
-The records are cross-referenced by IDs so the dashboard and detail pages can demonstrate realistic relationships.
-
-## 12. Entity Fields
-
-### Leads
-
-Primary fields:
-
-- `companyName`
-- `leadCreatedBy`
-- `tier`
-- `publisherType`
-- `property`
-- `publisherCategory`
-- `adsTxt`
-- `publisherCountry`
-- `propertyUrl`
-- `leadType`
-- `leadFlow`
-- `mediationPlatform`
-- `bdrRep`
-- `meetingLink`
-- `publisherHistory`
-- `leadOwner`
-- `status`
-
-Required fields:
-
-- Company / Publisher
-- Property
-- Publisher Country
-
-### Contacts
-
-Primary fields:
-
-- `accountId`
-- `leadId`
-- `pocName`
-- `pocDesignation`
-- `pocLinkedIn`
-- `pocEmail`
-- `seniority`
-- `primaryMedium`
-- `department`
-- `status`
-
-Required fields:
-
-- Publisher POC Name
-- POC Email
-
-### Accounts
-
-Primary fields:
-
-- `leadId`
-- `accountName`
-- `legalName`
-- `accountType`
-- `status`
-- `country`
-- `hqAddress`
-- `website`
-- `companyLinkedIn`
-- `primaryContactId`
-- `publisherProperties`
-- `accountOwner`
-- `accountSource`
-- `parentAccount`
-- `emailTracking`
-- `notes`
-
-Required fields:
-
-- Account Name
-
-### Deals
-
-Primary fields:
-
-- `accountId`
-- `leadId`
-- `accountName`
-- `primaryContactId`
-- `dealName`
-- `publisherProperties`
-- `dealOwnerName`
-- `dealOwnerDesignation`
-- `dealType`
-- `stage`
-- `tapmindSolution`
-- `lastInteractionDate`
-- `currentAdServer`
-- `currentMonetization`
-- `currentDemandPartners`
-- `inventoryType`
-- `monthlyImpressions`
-- `monetizableImpressions`
-- `primaryGeo`
-- `trafficShare`
-- `currentAdStack`
-- `monetizationNeed`
-- `tapmindFit`
-- `expansionPotential`
-- `currentMrr`
-- `previousMrr`
-- `revenueGrowth`
-- `notes`
-
-Required fields:
-
-- Deal Name
-- Account
-
-### Meetings
-
-Primary fields:
-
-- `title`
-- `accountId`
-- `contactId`
-- `dealId`
-- `owner`
-- `type`
-- `status`
-- `dateTime`
-- `followUpDate`
-- `notes`
-
-Required fields:
-
-- Meeting Title
-- Date & Time
-
-### Live Accounts
-
-Primary fields:
-
-- `accountId`
-- `dealId`
-- `accountName`
-- `liveDate`
-- `accountManager`
-- `status`
-- `currentMrr`
-- `renewalDate`
-- `onboardingStage`
-- `notes`
-
-Required fields:
-
-- Account
-
-### Insertion Orders
-
-Primary fields:
-
-- `version`
-- `status`
-- `effectiveDate`
-- `dealId`
-- `accountId`
-- `primaryContactId`
-- `billingContactId`
-- `generatedBy`
-- `offeredSolution`
-- `inventoryType`
-- `productAdFormat`
-- `publisherProperties`
-- `dealType`
-- `flightStartDate`
-- `flightEndDate`
-- `geography`
-- `paymentTerms`
-- `paymentThreshold`
-- `taxId`
-
-Required fields:
-
-- Account
-- Deal
-
-## 13. Dropdown Options
-
-Dropdown options are centralized in `src/constants/options.js`.
-
-Examples:
-
-- Lead tiers: `Tier 1`, `Tier 2`, `Tier 3`
-- Publisher types: `App`, `Web`, `CTV`, `OTT`, `Gaming`
-- Lead statuses: `New`, `Contacted`, `Qualified`, `Converted`, `Unqualified`
-- Deal stages: `New`, `Discussion`, `Negotiation`, `Proposal`, `Won`, `Lost`
-- TapMind solutions: `MarketPlace`, `Publishing`, `User Acquisition`, `Platform`
-- IO statuses: `Draft`, `Sent`, `Under TapMind Approval`, `Update Required`, `Sent to Publisher`, `Publisher Approval`, `Publisher Signed`, `Stored`
-
-When adding or changing dropdown values, update `src/constants/options.js` first, then verify all forms that consume that option list.
-
-## 14. Key Workflows
-
-### Lead Conversion
-
-Implemented in `src/modules/leads/LeadDetail.jsx`.
-
-When a lead is converted:
-
-1. A new account is created from lead details.
-2. A new contact is created and linked to the account and lead.
-3. The account is updated with the new contact as `primaryContactId`.
-4. The lead status changes to `Converted`.
-5. A conversion activity is logged.
-6. The user is redirected to the new account detail page.
-
-### Deal Won to Live Account
-
-Implemented in `src/services/index.js` through `ensureLiveAccountForWonDeal()`.
-
-When a deal stage becomes `Won`:
-
-1. The app checks whether a live account already exists for the deal.
-2. If not, a live account is created automatically.
-3. The live account copies account, deal, owner, and MRR information from the deal.
-4. A renewal date is set 12 months from creation.
-5. An activity entry is logged through the live account service.
-
-This workflow is triggered from the deal detail screen, deal form, and deal kanban stage selector.
-
-### Insertion Order From Deal
-
-Implemented through the deal detail and insertion order form.
-
-When an IO is created from a deal:
-
-1. The account and deal are locked in the form.
-2. Deal details prefill solution, publisher properties, and deal type.
-3. The generated-by field defaults to the logged-in user.
-4. The IO is saved and linked back to the deal and account.
-
-## 15. Activity Timeline
-
-Activity logging is implemented in `src/services/activityService.js`.
-
-Activity records include:
-
-- `id`
-- `module`
-- `recordId`
-- `recordLabel`
-- `action`
-- `detail`
-- `actor`
-- `createdAt`
-
-Supported action values include:
-
-- `created`
-- `updated`
-- `deleted`
-- `status_changed`
-- `converted`
-- `reassigned`
-
-Detail pages render record-specific activity through `listActivitiesFor(module, recordId)`. The dashboard renders recent global activity through `listRecentActivities(limit)`.
-
-## 16. UI Architecture
-
-Shared UI primitives live in `src/components/ui/`.
-
-Key components:
-
-| Component | Purpose |
-| --- | --- |
-| `Button` | Consistent button styles and optional icons |
-| `Input` | Text and date inputs |
-| `Select` | Dropdown fields |
-| `Textarea` | Multiline text field |
-| `Modal` | Create/edit modal shell |
-| `ConfirmDialog` | Delete and conversion confirmations |
-| `Table` | List table layout |
-| `Pagination` | List pagination |
-| `Badge` | Status and category labels |
-| `Card` | Framed content container |
-| `EmptyState` | Empty list messaging |
-| `Loader` | Loading state |
-| `Breadcrumbs` | Detail page navigation context |
-| `Avatar` | User/account initials |
-
-Composite CRM components:
-
-| Component | Purpose |
-| --- | --- |
-| `ActivityTimeline` | Record audit trail |
-| `DetailSection` | Detail page information grid |
-| `ListPageHeader` | Standard list page heading/actions |
-| `RelatedList` | Linked records on detail pages |
-| `StatCard` | Dashboard metric card |
-
-Layout components:
-
-| Component | Purpose |
-| --- | --- |
-| `AppShell` | Authenticated application frame |
-| `Sidebar` | Main navigation |
-| `Topbar` | Current user controls, responsive menu, theme toggle |
-
-## 17. Theme System
-
-Theme state is managed in `src/context/ThemeContext.jsx`.
-
-Behavior:
-
-- Default theme is dark.
-- User preference is stored in `localStorage` as `crm_theme`.
-- `index.html` applies the initial `dark` class before React mounts to avoid a theme flash.
-- The topbar provides the visible theme toggle.
-
-## 18. Dashboard Metrics
-
-The dashboard calculates:
-
-- Open leads: leads not marked `Converted` or `Unqualified`
-- Deals won: deals with stage `Won`
-- Live accounts: live accounts with status `Active`
-- Upcoming meetings: scheduled meetings in the future
-- Pipeline by stage: count of deals per deal stage
-- Recent activity: latest activity log entries
-- Top accounts: first five account records
-
-## 19. Adding a New Module
-
-Recommended steps:
-
-1. Add a new storage key in `src/utils/storage.js`.
-2. Add seed records in `src/data/seed.js` if demo data is needed.
-3. Register a service in `src/services/index.js` using `createEntityService()`.
-4. Create module files under `src/modules/<moduleName>/`.
-5. Add list, detail, and form screens.
-6. Add routes in `src/App.jsx`.
-7. Add navigation to `src/components/layout/Sidebar.jsx`.
-8. Add any dropdown options to `src/constants/options.js`.
-9. Ensure create/update/delete calls include the current user for activity logging.
-
-## 20. Migrating to a Backend
-
-The app is intentionally structured so a backend migration can be done with limited UI changes.
-
-Suggested target stack:
-
-- Node.js API or serverless API routes
-- Supabase client or REST endpoints
-- PostgreSQL relational schema
-
-Migration approach:
-
-1. Replace localStorage operations in `src/utils/storage.js` with API calls.
-2. Convert service methods from synchronous to asynchronous.
-3. Add `await` where modules call service methods.
-4. Move authentication from hardcoded users to a secure auth provider.
-5. Move activity logging into the backend to prevent tampering.
-6. Add relational constraints for account, contact, deal, meeting, live account, and insertion order links.
-
-## 21. Known Phase 1 Limitations
-
-- Data is browser-local and not shared between users or devices.
-- Authentication is demo-only and should not be used in production.
-- There is no role-based authorization beyond storing the logged-in user's role.
-- Activity logs can be modified by anyone with browser storage access.
-- There are no automated tests configured.
-- There is no backend validation.
-- Integrations such as email, Zoho Sign, reporting exports, and automated reminders are out of scope for this phase.
-
-## 22. Manual Testing Checklist
-
-Use this checklist after changes:
-
-1. Log in with a demo user.
-2. Create a lead.
-3. Edit the lead.
-4. Convert the lead to an account and contact.
-5. Add details to the generated contact.
-6. Create a deal on the account.
-7. Log a meeting against the deal.
-8. Move the deal stage to `Won`.
-9. Confirm a live account is created automatically.
-10. Create an insertion order from the won deal.
-11. Refresh the browser and confirm records persist.
-12. Toggle light/dark theme and refresh.
-13. Delete a test record and confirm activity/toast behavior.
-14. Log out and log back in.
-
-## 23. Production Readiness Notes
-
-Before production use, the project should add:
-
-- Real authentication and session management
-- Backend API and relational database
-- Server-side validation
-- Authorization and role permissions
-- Automated tests
-- Error boundaries
-- Loading and error states for asynchronous data
-- Data export/import strategy
-- Audit log hardening
-- Environment-based configuration
-
+- **Master Data** is the raw, row-level data BD Ops bulk-uploads (one row per publisher
+  "property" — an app, a website, etc.), sourced from spreadsheets.
+- Uploading rolls each row up into a **Company** (one Company per unique Seller Name, with fields
+  aggregated across every property row it owns — see §6).
+- BD engages a Company and converts it into a **Lead**.
+- A Lead converts into an **Account** (the formal publisher/client record).
+- An Account becomes a **Deal**, which creates an **Insertion Order** (IO) alongside it.
+- When a Deal is marked **Won**, the app automatically creates a **Live Account** — the account
+  is now actively monetizing with TapMind and is handed to the AM team.
+
+Supporting modules sit around this spine: Contacts (people, not companies), Meetings, Strategy
+(saved filters that export Company lists as CSV for outreach), Access Management (users/roles/
+teams/RBAC/2FA), a Root-only Master Log (global audit trail), and a small set of public-website
+intake modules (Website Leads, Newsletter Sign-ups, Publisher Referrals) that capture form
+submissions from TapMind's public marketing site without requiring a CRM login.
+
+This CRM is **deliberately scoped** to this lifecycle. Features like Campaigns, Products, Quotes,
+Cases/Tickets, or Forecasting are explicitly out of scope — don't add them unless specifically
+requested.
+
+---
+
+## 2. Tech stack
+
+Two separate apps in one repo:
+
+| | Frontend (repo root) | Backend (`server/`) |
+|---|---|---|
+| Runtime | Vite 5 + React 18 | Node.js + Express 4 |
+| Routing | React Router 6 | Single flat router (`routes/index.js`) |
+| Styling | Tailwind CSS 3 | — |
+| Data access | `fetch` via `src/api/client.js` | `mysql2/promise`, raw parameterized SQL, no ORM |
+| Database | — | MySQL/MariaDB |
+| Icons | lucide-react | — |
+| Auth | JWT stored client-side, `AuthContext` | JWT signed/verified in `middleware/auth.js` |
+
+No TypeScript, no test suite, no linter configured in either package (confirmed in CLAUDE.md —
+there is no `npm test`). Build/compile verification is `npm run build` (frontend, type-checks via
+esbuild/JSX) and `node --check <file>.js` (syntax-check a single backend file).
+
+The frontend talks to the backend exclusively through `/api` (same-origin, Vite-proxied in dev —
+see CLAUDE.md's "Dev environment specifics" for the exact ports and the deliberate IPv6-loopback
+proxy target).
+
+---
+
+## 3. Getting set up
+
+See **CLAUDE.md → Commands** for the exact command list (`npm run server:install/init/seed/dev`,
+`npm run dev`, required `.env` keys). Summary of the sequence:
+
+1. `npm run server:install` — installs backend deps.
+2. Copy `server/.env.example` → `server/.env`, fill in `DB_*` and `JWT_SECRET` at minimum.
+3. `npm run server:init` — creates the database and runs every `server/src/sql/*.sql` file plus
+   the idempotent `alters` array in `initDb.js` (see §7 — there is no migration framework).
+4. `npm run server:seed` — seeds the org (roles, a Root user, demo teams/users).
+5. `npm run server:dev` — starts the API on port 4000.
+6. From the repo root, `npm run dev` — starts the Vite dev server on port 4001, proxying `/api`
+   to the backend.
+7. Log in with the seeded Root account (check `server/src/seed/orgData.js` / `seed.js` for the
+   actual seeded credentials — don't assume they match any older demo-login list).
+
+**Standing convention**: after a backend code change, restart only the Node API process. Never
+restart or kill the user's own Vite dev server — they run and manage that themselves.
+
+---
+
+## 4. Module tour
+
+The sidebar groups modules the same way the backend's privilege system groups them
+(`src/components/layout/Sidebar.jsx`, `src/constants/modules.js`). Every module below that has
+`crud: true` is fully privilege-gated (view/create/edit/delete, per role, per CLAUDE.md's RBAC
+section); a few admin/tools pages deliberately **ride on another module's privilege** rather than
+getting their own row in Access Management (see the "reuses privilege" notes below) — this was a
+deliberate choice to avoid adding Access Management rows for small admin-only read views.
+
+### Business Intelligence
+- **Master Data** (`/master-data`) — the raw bulk-uploaded property rows (one per app/website).
+  **Immutable by design**: edit/delete on an individual row always returns 403 — this is not a
+  bug (see §8). Uploading is how new Companies enter the system.
+- **Company** (`/companies`) — one record per unique Seller Name, auto-rolled-up from every
+  Master Data row that company owns (see §6's enrichment model). The real "account universe"
+  before anything is converted to a Lead.
+- **Contacts** (`/contacts`) — individual people (POCs), linked to a Lead, Account, and/or
+  Company.
+- **POC Roster** (`/poc-delivery`) — the Company-data-delivery pipeline to the POC team (daily/
+  weekly quota distribution — see `distributionService.js` and `schema_poc.sql`).
+
+### OutReach Plan
+- **Strategy** (`/strategies`) — saved filter presets over Companies, with a daily/weekly
+  download cycle. Creating a Strategy only saves the filter + frequency; the actual company
+  selection and CSV export happens on-demand via the Download button, gated by cycle rules in
+  `strategyController.js`. Once a Company is pulled into someone's Strategy download, it's
+  claimed for that user for 14 days (`strategy_company_claims`) so it won't double up in someone
+  else's outreach list.
+
+### CRM (the core pipeline)
+- **Leads** (`/leads`) — created either by converting a Company, or directly via "Add Lead".
+  Carries its own Primary Contact, Lead Source, Lead Type (channel), Inventory Type, and a
+  Context/Description field for BDR notes on the publisher conversation.
+- **Meetings** (`/meetings`) — logged against a Lead/Account/Contact/Deal, with multi-assignee
+  support (`meeting_assignees` table).
+- **Accounts** (`/accounts`) — created by converting a Lead. The formal publisher/client record.
+- **Deals** (`/deals`) — created by converting an Account; a Deal and its Insertion Order are
+  created together in one step (see §5).
+- **Insertion Orders** (`/insertion-orders`) — the commercial document tied 1:1 to a Deal at
+  creation, with its own status lifecycle (Internal Sent → Internal Approved → Internal Signed →
+  External Sent → External Approved → External Signed → Stored).
+
+### Account Management
+- **Live Accounts** (`/live-accounts`) — auto-created the moment a Deal's stage becomes `Won`
+  (see §5 — this logic lives in the backend, not the frontend). Represents a publisher actively
+  monetizing with TapMind.
+
+### Admin
+- **Access Management** (`/access`) — Roles, Users, Teams, and 2FA/security administration (see
+  §7 for the RBAC model).
+- **Master Log** (`/master-log`) — Root-only global audit trail reading from the shared
+  `activities` table (every module writes into this one table).
+- **Website Leads** (`/website-inquiries`) — raw capture of the public marketing site's "Get
+  Started" form submissions. Does **not** auto-convert to Company/Lead/Contact/Master Data on
+  submission; a Root (or privilege-granted) user manually selects rows and clicks "Convert to
+  Lead", which creates the Company, Master Data row, Contact (if not already known), and Lead in
+  one cascade, attributed to the converting user. Has its own `websiteLeads` privilege module.
+- **Newsletter Sign-ups** (`/newsletter-subscribers`) and **Publisher Referral**
+  (`/publisher-referrals`) — raw capture of the site's newsletter forms and "Refer a Publisher"
+  form respectively. Both currently **reuse the `masterLog` privilege** rather than having their
+  own Access Management row (Root-only in practice today).
+
+### Tools
+- **TappedIn - Extension** (`/tools/tappedin-extension`) — a static tools/download page for an
+  internal browser extension, with download-tracking logged to the Master Log. Also **reuses the
+  `masterLog` privilege**.
+
+### Not module-gated
+- **Dashboard** (`/dashboard`) — pipeline summary, view-only privilege.
+- **Login / Reset Password / Security** — auth pages, outside the RBAC system.
+
+---
+
+## 5. The core lifecycle, in detail
+
+1. **Master Data bulk upload** (`bulkUploadService.js`, `masterController.js`) — an Excel/CSV
+   file is parsed row-by-row. Each row becomes a `master_data` row; if its Seller Name doesn't
+   match an existing Company, a new Company is created (`upsertCompany()` — reused across every
+   Company-creation entry point, including the Website Leads conversion flow).
+2. **Company → Lead conversion** — `createLeadFromCompany()` (shared helper, also reused by the
+   Website Leads "Convert to Lead" action) creates a `leads` row from the Company's rolled-up
+   data, blocks the Company from further Strategy-pool selection (`status = 'Converted to Lead'`),
+   and optionally resolves a primary contact.
+3. **Lead → Account conversion** (`pipelineController.js::convertLeadToAccount`) — creates an
+   `accounts` row, marks the Lead `Converted`, and re-points any Contacts tied to that Lead/
+   Company onto the new Account.
+4. **Account → Deal + IO** (`pipelineController.js::convertAccountToDeal`) — creates a `deals` row
+   **and** an `insertion_orders` row together in one call, not as two separate steps.
+5. **Deal → Won → Live Account** — `ensureLiveAccountForWonDeal()` lives inside the backend's
+   `updateDeal` controller (`server/src/controllers/dealsController.js`), **not** in the frontend.
+   The moment a Deal's `stage` is set to `Won`, this checks whether a Live Account already exists
+   for that Deal and, if not, creates one, copying account/deal/owner/MRR details across.
+
+A parallel, smaller flow exists for the public website:
+
+- **Website Leads intake → manual conversion** — a public form POST creates a raw
+  `website_inquiries` row only (no side effects). A privileged user reviews it in the Website
+  Leads list and clicks "Convert to Lead" on selected rows, which runs the same
+  `upsertCompany()` / `createLeadFromCompany()` helpers as the bulk-upload path, additionally
+  creating the Master Data row that never existed for this intake path before, and a Contact if
+  the email isn't already known. Already-converted rows are skipped idempotently on re-attempt.
+
+---
+
+## 6. Company enrichment / rollup model
+
+A Company does **not** freeze its fields at first upload. Every time any Master Data property row
+for that company changes (new upload, edit via re-upload, etc.), the Company's displayed fields
+are recomputed by aggregating **every** `master_data` row with that `company_id` —
+`server/src/services/companyEnrichment.js`:
+
+- `NUMERIC_FIELDS` (e.g. `dau`, `mau`, `installs`, `last_30_days_downloads`) are summed/combined
+  numerically across rows.
+- `COMBINE_FIELDS` (e.g. inventory type, OS type, GAM partner — the exact list is in the file)
+  are combined as a deduped, comma-joined set across rows (so a company with both an iOS and a
+  Web property correctly shows `"iOS, Web"`, not whichever was uploaded first).
+- `SELECT_FIELDS` is auto-derived from the two arrays above, so adding a new rollup field only
+  means adding it to one of those two arrays.
+
+If you're debugging "why does this Company's Tier/Category/Inventory Type look wrong," the answer
+is almost always here, not in the Company table's own stored columns.
+
+---
+
+## 7. RBAC / Access Management
+
+- Every role has a `privileges` JSON column: `{ [moduleKey]: { view, create, edit, delete } }`.
+- `can(user, module, action)` — implemented **identically in spirit** on both sides:
+  - Backend: `middleware/auth.js`, checked fresh from the DB on every request (no stale-token
+    privilege data — a role change takes effect on the user's very next request).
+  - Frontend: `AuthContext.can()`, same shape, used by `ProtectedRoute` (whole-route gating) and
+    `components/Can.jsx` (inline UI gating — buttons, actions within a page).
+- `user.isRoot` bypasses every check. `user.isSuper` is a tier **above** Root — only a Super User
+  can create or delete Root users, and Super Users themselves can never be deleted.
+- **Module keys must stay in sync between frontend and backend.** The frontend's single source of
+  truth is `APP_MODULES` in `src/constants/modules.js` (currently: dashboard, masterData,
+  companies, strategies, contacts, leads, accounts, deals, meetings, liveAccounts,
+  insertionOrders, access, masterLog, websiteLeads, pocDelivery). The backend's equivalent default
+  privilege shape lives in `server/src/seed/orgData.js`'s `base()` helper (non-Root defaults) plus
+  Root's own literal privileges object. **Adding a new gated module means updating both.**
+- A few sidebar items (Newsletter Sign-ups, Publisher Referral, TappedIn Extension) deliberately
+  have **no module key of their own** — they gate on an existing module's privilege (`masterLog`
+  today) via a `permKey` override in `Sidebar.jsx`, rather than adding a new Access Management row
+  for a small admin-only page. If one of these needs independent access control later, give it its
+  own `APP_MODULES` entry and backend default, the same way `websiteLeads` was added.
+
+---
+
+## 8. Database shape
+
+No ORM, no migration framework. Schema changes are **hand-written idempotent SQL**: add the
+`CREATE TABLE IF NOT EXISTS` to the right `server/src/sql/*.sql` file for fresh installs, and add
+a matching entry to the `alters` array (with its try/catch fallback loop — some MySQL/MariaDB
+versions reject `ADD COLUMN IF NOT EXISTS`) in `server/src/seed/initDb.js` for existing installs.
+Run `npm run server:init` to apply either.
+
+Table groups, by SQL file:
+
+**`schema.sql`** — core pipeline entities: `roles`, `users` (incl. 2FA/TOTP, lockout, and
+single-active-session columns), `leads` (the pipeline Lead entity — note the file's own top
+comment is a stale carryover from before Master Data/Company were split out; the real Master Data
+table lives in `schema_companies.sql`), `lead_notes`, `meeting_notes`, `meeting_assignees`,
+`upload_batches`, `contacts`, `accounts`, `deals`, `meetings`, `insertion_orders`,
+`live_accounts`, `email_threads` (the one feature still mid-migration — see CLAUDE.md), the shared
+`activities` audit-log table, and `distribution_logs` (POC quota tracking).
+
+**`schema_companies.sql`** — `companies` (one row per unique Seller Name, heavily indexed for
+list/facet filtering at hundred-thousand-row scale) and `master_data` (every uploaded property
+row, FK'd to `companies`).
+
+**`schema_strategies.sql`** — `strategies` (saved filter + frequency presets) and
+`strategy_company_claims` (the 14-day per-user Company claim/lock, checked live via
+`expires_at > NOW()`, no cron needed).
+
+**`schema_poc.sql`** — `poc_settings`, `poc_company_deliveries` (UNIQUE on `company_id` — a
+company can only ever be delivered to one POC, ever), `poc_email_logs`.
+
+**`schema_teams.sql`** — `teams`, a CRUD-managed list of valid team names. `users.team` and
+`roles.team` store the team **name** directly as a plain string (not this table's `id`) — this
+table exists purely so Access Management can govern which names are valid/active, not to
+introduce a real foreign key relationship.
+
+**`schema_website.sql`** — `website_inquiries` (raw "Get Started" form capture),
+`newsletter_subscribers` (both newsletter forms, deduped by `(email, type)` in application code,
+not a DB constraint), `publisher_referrals` (raw "Refer a Publisher" capture — unlike Website
+Leads, this one never auto-converts at all; Admin reviews and converts manually, and today has no
+dedicated convert action in the UI — check `publicController.js` for current state before
+assuming one exists).
+
+---
+
+## 9. Where to find things
+
+| Domain | Backend controller | Backend service (if any) | Frontend module folder |
+|---|---|---|---|
+| Master Data / bulk upload | `masterController.js` | `bulkUploadService.js` | `src/modules/masterData/` |
+| Companies / enrichment | `masterController.js` | `companyEnrichment.js` | `src/modules/companies/` |
+| Strategy | `strategyController.js` | — | `src/modules/strategies/` |
+| Contacts | `contactsController.js` | `contactBulkUploadService.js` | `src/modules/contacts/` |
+| Leads / Accounts / Deals (pipeline conversions) | `pipelineController.js` | — | `src/modules/leads/`, `src/modules/accounts/` |
+| Deals (CRUD + Won→Live Account) | `dealsController.js` | — | `src/modules/deals/` |
+| Meetings | `meetingsController.js` | — | `src/modules/meetings/` |
+| Live Accounts | `liveAccountsController.js` | — | `src/modules/liveAccounts/` |
+| Insertion Orders | `insertionOrdersController.js` | — | `src/modules/insertionOrders/` |
+| Auth / login / 2FA | `authController.js` | — | `src/context/AuthContext.jsx`, `src/pages/Login.jsx`, `src/pages/Security.jsx` |
+| Users (Access Mgmt) | `usersController.js` | — | `src/modules/access/UserList.jsx`, `UserForm.jsx` |
+| Roles / privileges | `usersController.js` (see `routes/index.js` for `/roles` routes) | — | `src/modules/access/RoleList.jsx`, `PrivilegeMatrix.jsx` |
+| Teams | `teamsController.js` | — | `src/modules/access/TeamList.jsx` |
+| Master Log | `masterLogController.js` | `utils/activityLog.js` | `src/modules/masterLog/` |
+| Website Leads / Newsletter / Referrals (public intake) | `publicController.js` | `websiteIngestService.js` | `src/modules/websiteInquiries/`, `newsletter/`, `publisherReferrals/` |
+| POC Roster / delivery | `pocController.js` | `pocDeliveryService.js`, `distributionService.js` | `src/modules/pocDelivery/` |
+| Dashboard | `dashboardController.js` | — | `src/pages/Dashboard.jsx` |
+| TappedIn Extension tools page | `toolsController.js` | — | `src/modules/tools/TappedInExtension.jsx` |
+
+Every backend endpoint is mounted in the single flat `server/src/routes/index.js` — there are no
+per-module router files, so that's the fastest place to find "what's the URL for X."
+
+Every frontend module folder follows `List.jsx` / `Detail.jsx` / `Form.jsx` (Deals additionally
+has `DealKanban.jsx`). `src/api/client.js` is the **only** file that knows the HTTP request shape
+— components never call `fetch` directly.
+
+---
+
+## 10. Conventions and lessons learned
+
+- **Master Data is immutable by design.** `PUT`/`PATCH`/`DELETE` on an individual Master Data row,
+  and the bulk `DELETE /master-data` route, always return 403. This is intentional — the raw
+  upload record is meant to stay as-submitted; corrections happen by re-uploading, which
+  re-enriches the owning Company. Don't "fix" this into an editable form.
+- **Activity logging has two call patterns that both land in the same table.** The shared
+  `logActivity()` helper (`utils/activityLog.js`) and raw inline `INSERT INTO activities` calls
+  (present in `pipelineController.js`, `masterController.js`, `strategyController.js`) both write
+  to the one `activities` table that both the Master Log page and every record's detail-page
+  activity trail read from. `EXCLUDED_LOG_ACTIONS` filters out view/open noise. New code can use
+  either pattern — just make sure it actually writes to `activities`, with a `module` value that
+  matches what the relevant List/Detail page expects.
+- **Insert order matters across foreign keys.** `contacts.lead_id` has an FK to `leads.id`
+  (`ON DELETE SET NULL`). If a code path creates a Lead and a Contact together, the Lead row must
+  be `INSERT`ed (and committed) **before** the Contact that references its `lead_id` — inserting
+  them in the wrong order throws a foreign-key-constraint error, even though the ids themselves
+  are freshly generated and "look" valid.
+- **`contacts` has several `NOT NULL` columns with no default**: `first_name`, `designation`,
+  `email`, `linkedin_id`, `contact_no`, `poc_country`, `country_code`, `contact_category`. Any new
+  Contact-creation code path — not just the forms that happen to collect all of these — must
+  supply a value (an empty string `''` is the established convention, see
+  `websiteIngestService.js` and the Create Lead form's contact-creation path in
+  `pipelineController.js`) for every one of them, even fields its own form never asks the user
+  for.
+- **Company fields are a live rollup, not a snapshot** — see §6. Don't assume a Company's stored
+  columns are the source of truth; `companyEnrichment.js` recomputes them from every Master Data
+  row on relevant changes.
+- **Cascade-delete design**: deleting a Company cascades to its Master Data, Contacts, Leads,
+  Accounts, Deals, and POC deliveries. Deleting a Master Data row cascades back up to its parent
+  Company **only** when it was that company's last remaining property row. Deleting a Lead reverts
+  its originating Company back to `Active` (unconverted) so it can be converted again.
+- **The Vite proxy targets `http://[::1]:4000` (IPv6 loopback), not `127.0.0.1`** — deliberate, to
+  avoid collisions with tooling that auto-forwards `127.0.0.1` on active ports. Don't "simplify"
+  this back to `127.0.0.1` if you see it.
+- **Email sending degrades gracefully.** If `SMTP_*` env vars are unset, the app doesn't fail —
+  reset links/temp passwords are just shown directly in the admin UI instead of emailed
+  (`utils/mail.js`). All transactional emails route through `utils/emailTemplate.js`'s shared
+  branded wrapper (`renderEmail` for internal/dark-styled CRM emails, `renderSiteEmail` for
+  public-form-facing confirmations) — don't inline raw HTML in a controller.
+- **Production deployment is fully manual, with no CI/CD.** Production is EC2 + nginx + pm2 +
+  MariaDB. Deploying a change means copying the changed files over by hand, running any new SQL
+  manually (e.g. via MySQL Workbench), and restarting **only the API process via pm2** — never
+  touch anything that would affect the live Vite/static frontend serving unless you're
+  specifically redeploying the frontend build.
+- **Dropdown option provenance matters.** `src/constants/options.js` documents, per field, whether
+  its value set came verbatim from the original requirements spec or was an inferred/standard
+  convention. Keep that documentation habit when adding new dropdowns — it saves someone later
+  from "fixing" a value set that was actually intentional.
+
+---
+
+## 11. If you're picking this up fresh
+
+1. Read **CLAUDE.md** in full — it's short, precise, and auto-loaded into any Claude Code session
+   on this repo.
+2. Read this document's §4 (module tour) and §5 (lifecycle) to build the product mental model
+   before reading code.
+3. Run the setup steps in §3, log in, and click through the lifecycle once by hand: upload a tiny
+   Master Data file → find the resulting Company → convert it to a Lead → convert to an Account →
+   convert to a Deal+IO → mark the Deal Won → confirm a Live Account appeared.
+4. Skim `server/src/routes/index.js` top to bottom once — it's a flat list and the fastest way to
+   see the full backend surface area in one pass.
+5. Before touching any specific module, re-check §9 ("Where to find things") and grep for that
+   module's `*Service`/`*Api` usage across `src/modules/**`, not just its own folder — cross-module
+   reference lag is the most common class of bug in a codebase like this one (a picker in another
+   module still pointing at stale data).

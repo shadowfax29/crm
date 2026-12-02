@@ -1,12 +1,6 @@
 import multer from 'multer'
 import XLSX from 'xlsx'
 import { query } from '../config/db.js'
-import { cached, invalidate, mapLimit } from '../utils/cache.js'
-import { cachedCount } from '../utils/cachedCount.js'
-import { ensureSchemaFeatures } from '../utils/schemaFeatures.js'
-import { searchCondition } from '../utils/search.js'
-import { facetStoreReady, readFacet, syncFacets } from '../services/facetStore.js'
-import { companyTotalsReady } from '../services/companyTotals.js'
 import { asyncHandler } from '../middleware/errorHandler.js'
 import { can } from '../middleware/auth.js'
 import {
@@ -15,16 +9,8 @@ import {
 } from '../services/bulkUploadService.js'
 import { computeEnrichedSnapshotsForCompanies, aggregateRows } from '../services/companyEnrichment.js'
 import { newId } from '../utils/id.js'
-import { parsePagination, paginationMeta, pageMeta } from '../utils/pagination.js'
+import { parsePagination, paginationMeta } from '../utils/pagination.js'
 import { buildErrorCsv } from '../utils/errorReport.js'
-
-// Filter-option (facet) lists: cached and shared by every user, rebuilt with
-// at most FACET_CONCURRENCY scans at a time — see buildMasterDataFacets.
-const FACET_TTL_MS = 10 * 60 * 1000
-const FACET_CONCURRENCY = 3
-// After 10 min a facet list is refreshed in the background on next use while
-// the previous one is served instantly — for up to a day.
-const FACET_STALE_MS = 24 * 60 * 60 * 1000
 
 // 15MB was sized for the old, smaller uploads — a real Master Data file with
 // ~200k rows across ~30 columns comfortably exceeds that even as compressed
@@ -352,22 +338,19 @@ function masterWhere(queryParams, params) {
     params.to = `${to} 23:59:59`
   }
   if (q) {
-    where += ' AND ' + searchCondition({
-      index: 'ft_md_search',
-      matchCols: 'm.seller_name, m.app_name, m.domain_bundle_id, m.company_id, m.category, m.gam_partner',
-      likeCols: ['m.seller_name', 'm.app_name', 'm.domain_bundle_id', 'm.company_id', 'm.category', 'm.gam_partner'],
-      q, params, key: 'q',
-    })
+    where += ` AND (
+      m.seller_name LIKE :q OR m.app_name LIKE :q OR m.domain_bundle_id LIKE :q
+      OR m.company_id LIKE :q OR m.category LIKE :q OR m.gam_partner LIKE :q
+    )`
+    params.q = `%${q}%`
   }
   if (contact) {
-    // Matching contacts are found once (full-text narrowed), not re-checked
-    // per Master Data row.
-    where += ` AND m.company_id IN (SELECT ct.company_id FROM contacts ct WHERE ${searchCondition({
-      index: 'ft_contacts_search',
-      matchCols: 'ct.first_name, ct.last_name, ct.email, ct.contact_no, ct.designation, ct.linkedin_id',
-      likeCols: ['ct.first_name', 'ct.last_name', 'ct.email', 'ct.contact_no'],
-      q: contact, params, key: 'contact',
-    })})`
+    where += ` AND EXISTS (
+      SELECT 1 FROM contacts ct
+      WHERE ct.company_id = m.company_id
+        AND (ct.first_name LIKE :contact OR ct.last_name LIKE :contact OR ct.email LIKE :contact OR ct.contact_no LIKE :contact)
+    )`
+    params.contact = `%${contact}%`
   }
   return where
 }
@@ -381,25 +364,11 @@ function masterWhere(queryParams, params) {
  * either timed out client-side or the connection pool/response got dropped
  * mid-flight). Filter OPTIONS don't change between page 1 and page 2, so
  * this is now its own endpoint the frontend calls once on mount instead. */
-export async function buildMasterDataFacets() {
-  if (facetStoreReady()) {
-    // Precomputed distinct values (services/facetStore.js) — milliseconds,
-    // no matter how big master_data gets.
-    const sets = await mapLimit(MASTER_DATA_FILTERS, FACET_CONCURRENCY, ([, column]) => readFacet('md', column, 500))
-    const facets = {}
-    MASTER_DATA_FILTERS.forEach(([param, column], i) => {
-      facets[param] = LIKE_MODE_COLUMNS.has(column) ? splitDistinctValues(sets[i]) : sets[i].map((r) => r.v)
-    })
-    const companyPickerRows = await query(`SELECT id, seller_name FROM companies ORDER BY seller_name ASC LIMIT 2000`)
-    facets.companyId = companyPickerRows.map((r) => ({ value: r.id, label: r.seller_name }))
-    return facets
-  }
-
-  // At most FACET_CONCURRENCY scans at once (was all ~21 in parallel, which
-  // took every DB connection and blocked logins). Results are cached and
-  // shared by every user — see getMasterDataFacets.
-  const facetRowSets = await mapLimit(MASTER_DATA_FILTERS, FACET_CONCURRENCY, ([, column]) =>
-    query(`SELECT DISTINCT ${column} AS v FROM master_data WHERE ${column} IS NOT NULL AND ${column} <> '' ORDER BY v LIMIT 500`)
+async function buildMasterDataFacets() {
+  const facetRowSets = await Promise.all(
+    MASTER_DATA_FILTERS.map(([, column]) =>
+      query(`SELECT DISTINCT ${column} AS v FROM master_data WHERE ${column} IS NOT NULL AND ${column} <> '' ORDER BY v LIMIT 500`)
+    )
   )
   const facets = {}
   MASTER_DATA_FILTERS.forEach(([param, column], i) => {
@@ -414,13 +383,7 @@ export const getMasterDataFacets = asyncHandler(async (req, res) => {
   if (!can(req.user, 'masterData', 'view') && !can(req.user, 'dashboard', 'view')) {
     return res.status(403).json({ error: 'Forbidden' })
   }
-  await ensureSchemaFeatures()
-  if (req.query.fresh) {
-    // Right after an upload: pull the new rows' values in now, then rebuild.
-    await syncFacets().catch(() => {})
-    invalidate('facets:master-data')
-  }
-  res.json({ facets: await cached('facets:master-data', FACET_TTL_MS, buildMasterDataFacets, { staleMs: FACET_STALE_MS }) })
+  res.json({ facets: await buildMasterDataFacets() })
 })
 
 export const listMasterData = asyncHandler(async (req, res) => {
@@ -434,15 +397,14 @@ export const listMasterData = asyncHandler(async (req, res) => {
   }
   const pageSize = isPrivileged ? requestedPageSize : Math.min(requestedPageSize, 10)
   const offset = isPrivileged ? requestedOffset : 0
-  await ensureSchemaFeatures()
   const params = {}
   const where = masterWhere(req.query, params)
 
-  // The WHERE only references master_data (m.*), so the companies join was
-  // pure overhead on the count. Counting 500k+ rows on every page turn is the
-  // expensive part of this endpoint, so the total is cached briefly (and
-  // dropped on any write — see middleware/cacheInvalidation.js).
-  const total = await cachedCount('master_data', `SELECT COUNT(*) AS total FROM master_data m ${where}`, params)
+  const countRows = await query(
+    `SELECT COUNT(*) AS total FROM master_data m LEFT JOIN companies c ON c.id = m.company_id ${where}`,
+    params
+  )
+  const total = countRows[0]?.total || 0
 
   // "Top 10" isn't a per-row condition — it replaces the normal sort/page
   // with "the 10 highest values of this column", ignoring whatever page the
@@ -453,23 +415,21 @@ export const listMasterData = asyncHandler(async (req, res) => {
     : 'ORDER BY m.created_at DESC'
   const limitClause = top10 ? 'LIMIT 10' : `LIMIT ${pageSize} OFFSET ${offset}`
 
-  // Deferred join: find just the page's ids first (walks the created_at
-  // index, no wide rows), then fetch full rows for those ids only. Keeps deep
-  // pages fast as the table grows into millions of rows.
   const rows = await query(
     `SELECT m.*,
       c.status AS company_status, c.channel AS company_channel,
       (SELECT COUNT(*) FROM contacts ct WHERE ct.company_id = m.company_id) AS contact_count
-    FROM (SELECT m.id FROM master_data m ${where} ${orderClause} ${limitClause}) page
-    JOIN master_data m ON m.id = page.id
+    FROM master_data m
     LEFT JOIN companies c ON c.id = m.company_id
-    ${orderClause}`,
+    ${where}
+    ${orderClause}
+    ${limitClause}`,
     params
   )
 
   // Filter picker options are fetched once via GET /master-data/facets, not
   // rebuilt here on every page/filter change — see buildMasterDataFacets.
-  res.json({ data: rows, ...pageMeta(total, page, pageSize, offset, rows.length) })
+  res.json({ data: rows, ...paginationMeta(total, page, pageSize) })
 })
 
 /** POST /master-data/export — "Bulk Download", BA (and Root) only. Streams
@@ -655,28 +615,18 @@ function buildCompanyWhere(queryParams) {
   // Seller/Company picker — multi-select against the company's own id.
   where += multiValueClause(params, 'c', 'companyId', 'id', companyId)
   if (q) {
-    // Same three places as before (company itself, its contacts, its
-    // properties), but each side is resolved ONCE via its full-text index
-    // instead of a per-company EXISTS scan.
-    const companySide = searchCondition({
-      index: 'ft_companies_search', matchCols: 'c.seller_name, c.id, c.category',
-      likeCols: ['c.seller_name', 'c.id', 'c.category'], q, params, key: 'qc',
-    })
-    const contactSide = searchCondition({
-      index: 'ft_contacts_search',
-      matchCols: 'ct.first_name, ct.last_name, ct.email, ct.contact_no, ct.designation, ct.linkedin_id',
-      likeCols: ['ct.first_name', 'ct.last_name', 'ct.email', 'ct.contact_no'], q, params, key: 'qct',
-    })
-    const propertySide = searchCondition({
-      index: 'ft_md_search',
-      matchCols: 'm.seller_name, m.app_name, m.domain_bundle_id, m.company_id, m.category, m.gam_partner',
-      likeCols: ['m.app_name', 'm.domain_bundle_id', 'm.gam_partner'], q, params, key: 'qm',
-    })
     where += ` AND (
-      ${companySide}
-      OR c.id IN (SELECT ct.company_id FROM contacts ct WHERE ${contactSide})
-      OR c.id IN (SELECT m.company_id FROM master_data m WHERE ${propertySide})
+      c.seller_name LIKE :q OR c.id LIKE :q OR c.category LIKE :q
+      OR EXISTS (
+        SELECT 1 FROM contacts ct WHERE ct.company_id = c.id
+          AND (ct.first_name LIKE :q OR ct.last_name LIKE :q OR ct.email LIKE :q OR ct.contact_no LIKE :q)
+      )
+      OR EXISTS (
+        SELECT 1 FROM master_data m WHERE m.company_id = c.id
+          AND (m.app_name LIKE :q OR m.domain_bundle_id LIKE :q OR m.gam_partner LIKE :q)
+      )
     )`
+    params.q = `%${q}%`
   }
   for (const [param, column] of COMPANY_DIRECT_FILTERS) {
     where += multiValueClause(params, 'c', param, column, queryParams[param])
@@ -729,28 +679,15 @@ export const suggestCompanies = asyncHandler(async (req, res) => {
 
 /** Same reasoning as buildMasterDataFacets above — own endpoint, called
  * once on mount, not rebuilt on every page/filter change. */
-export async function buildCompanyFacets() {
-  if (facetStoreReady()) {
-    const directSets = await mapLimit(COMPANY_DIRECT_FILTERS, FACET_CONCURRENCY, ([, column]) => readFacet('companies', column, 1000))
-    const mdSets = await mapLimit(COMPANY_MD_FILTERS, FACET_CONCURRENCY, ([, column]) => readFacet('md', column, 500))
-    const facets = {}
-    COMPANY_DIRECT_FILTERS.forEach(([param], i) => { facets[param] = directSets[i].map((r) => r.v) })
-    COMPANY_MD_FILTERS.forEach(([param, column], i) => {
-      facets[param] = LIKE_MODE_COLUMNS.has(column) ? splitDistinctValues(mdSets[i]) : mdSets[i].map((r) => r.v)
-    })
-    const companyPickerRows = await query(`SELECT id, seller_name FROM companies ORDER BY seller_name ASC LIMIT 2000`)
-    facets.companyId = companyPickerRows.map((r) => ({ value: r.id, label: r.seller_name }))
-    return facets
-  }
-
-  // Bounded concurrency + cached (see getCompanyFacets) — this used to fire
-  // every scan at once, on every Companies page visit, for every user.
-  const directFacetSets = await mapLimit(COMPANY_DIRECT_FILTERS, FACET_CONCURRENCY, ([, column]) =>
-    query(`SELECT DISTINCT ${column} AS v FROM companies WHERE ${column} IS NOT NULL AND ${column} <> '' ORDER BY v LIMIT 1000`)
-  )
-  const mdFacetSets = await mapLimit(COMPANY_MD_FILTERS, FACET_CONCURRENCY, ([, column]) =>
-    query(`SELECT DISTINCT ${column} AS v FROM master_data WHERE ${column} IS NOT NULL AND ${column} <> '' ORDER BY v LIMIT 500`)
-  )
+async function buildCompanyFacets() {
+  const [directFacetSets, mdFacetSets] = await Promise.all([
+    Promise.all(COMPANY_DIRECT_FILTERS.map(([, column]) =>
+      query(`SELECT DISTINCT ${column} AS v FROM companies WHERE ${column} IS NOT NULL AND ${column} <> '' ORDER BY v`)
+    )),
+    Promise.all(COMPANY_MD_FILTERS.map(([, column]) =>
+      query(`SELECT DISTINCT ${column} AS v FROM master_data WHERE ${column} IS NOT NULL AND ${column} <> '' ORDER BY v LIMIT 500`)
+    )),
+  ])
   const facets = {}
   COMPANY_DIRECT_FILTERS.forEach(([param], i) => { facets[param] = directFacetSets[i].map((r) => r.v) })
   COMPANY_MD_FILTERS.forEach(([param, column], i) => {
@@ -765,13 +702,7 @@ export const getCompanyFacets = asyncHandler(async (req, res) => {
   if (!can(req.user, 'companies', 'view') && !can(req.user, 'dashboard', 'view')) {
     return res.status(403).json({ error: 'Forbidden' })
   }
-  await ensureSchemaFeatures()
-  if (req.query.fresh) {
-    // Right after an upload: pull the new rows' values in now, then rebuild.
-    await syncFacets().catch(() => {})
-    invalidate('facets:companies')
-  }
-  res.json({ facets: await cached('facets:companies', FACET_TTL_MS, buildCompanyFacets, { staleMs: FACET_STALE_MS }) })
+  res.json({ facets: await buildCompanyFacets() })
 })
 
 export const listCompanies = asyncHandler(async (req, res) => {
@@ -779,21 +710,16 @@ export const listCompanies = asyncHandler(async (req, res) => {
     return res.status(403).json({ error: 'Forbidden' })
   }
   const { page, pageSize, offset } = parsePagination(req.query, 10)
-  await ensureSchemaFeatures()
   const { where, params } = buildCompanyWhere(req.query)
 
-  const total = await cachedCount('companies', `SELECT COUNT(*) AS total FROM companies c ${where}`, params)
+  const countRows = await query(`SELECT COUNT(*) AS total FROM companies c ${where}`, params)
+  const total = countRows[0]?.total || 0
 
   // "Top 10" here means by the company's TOTAL (summed across every
   // property) value — the same "Total DAU"/"Total MAU" number the table
   // itself shows — not any single property's raw figure.
   const top10 = findTop10Request(req.query)
-  // Top 10 by a total: read from the precomputed, indexed company_totals
-  // (services/companyTotals.js) when available — otherwise sum live.
-  const useTotals = top10 && companyTotalsReady()
-  const orderClause = useTotals
-    ? `ORDER BY (SELECT t.${top10.column} FROM company_totals t WHERE t.company_id = c.id) DESC`
-    : top10
+  const orderClause = top10
     ? `ORDER BY (
         SELECT COALESCE(SUM(CAST(REPLACE(m.${top10.column}, ',', '') AS DECIMAL(20,4))), 0)
         FROM master_data m WHERE m.company_id = c.id AND m.${top10.column} REGEXP '^[0-9]+(\\.[0-9]+)?$'
@@ -806,12 +732,10 @@ export const listCompanies = asyncHandler(async (req, res) => {
       (SELECT COUNT(*) FROM master_data m WHERE m.company_id = c.id) AS property_count,
       (SELECT COUNT(*) FROM contacts ct WHERE ct.company_id = c.id) AS contact_count,
       (SELECT COUNT(*) FROM leads l WHERE l.company_id = c.id) AS lead_count
-    FROM (${useTotals
-      // Walk the company_totals index from the top, stop after 10 matches.
-      ? `SELECT c.id FROM company_totals t STRAIGHT_JOIN companies c ON c.id = t.company_id ${where} ORDER BY t.${top10.column} DESC ${limitClause}`
-      : `SELECT c.id FROM companies c ${where} ${orderClause} ${limitClause}`}) page
-    JOIN companies c ON c.id = page.id
-    ${orderClause}`,
+    FROM companies c
+    ${where}
+    ${orderClause}
+    ${limitClause}`,
     params
   )
 
@@ -836,7 +760,7 @@ export const listCompanies = asyncHandler(async (req, res) => {
 
   // Filter picker options are fetched once via GET /companies/facets, not
   // rebuilt here on every page/filter change — see buildCompanyFacets.
-  res.json({ data, ...pageMeta(total, page, pageSize, offset, rows.length) })
+  res.json({ data, ...paginationMeta(total, page, pageSize) })
 })
 
 const CSV_COLUMNS = [

@@ -9,14 +9,6 @@ export function errorHandler(err, _req, res, _next) {
     res.end()
     return
   }
-  // MariaDB max_statement_time exceeded (see config/db.js) — a read was
-  // stopped because it ran too long. Tell the user to narrow it down instead
-  // of leaving the request hanging until the browser times out.
-  if (err.errno === 1969) {
-    return res.status(503).json({
-      error: 'This request took too long and was stopped. Please narrow your filters/search and try again.',
-    })
-  }
   const status = err.status || 500
   res.status(status).json({
     error: err.message || 'Internal server error',

@@ -36,6 +36,9 @@ async function main() {
   const website = fs.readFileSync(path.resolve(__dirname, '../sql/schema_website.sql'), 'utf8')
   await conn.query(website)
 
+  const sign = fs.readFileSync(path.resolve(__dirname, '../sql/schema_sign.sql'), 'utf8')
+  await conn.query(sign)
+
   // Align contacts / leads / accounts / deals with Company-first flow
   const alters = [
     `ALTER TABLE contacts MODIFY lead_id VARCHAR(64) NULL`,

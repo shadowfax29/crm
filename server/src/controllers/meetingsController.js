@@ -5,7 +5,7 @@ import { newId } from '../utils/id.js'
 import { logActivity } from '../utils/activityLog.js'
 import { parsePagination, paginationMeta } from '../utils/pagination.js'
 import { sendMail } from '../utils/mail.js'
-import { meetingScheduledEmail, meetingRescheduledEmail, meetingCancelledEmail } from '../utils/emailTemplate.js'
+import { meetingScheduledEmail } from '../utils/emailTemplate.js'
 
 const APP_URL = (process.env.APP_URL || 'http://localhost:4001').replace(/\/$/, '')
 
@@ -177,7 +177,7 @@ export const getMeeting = asyncHandler(async (req, res) => {
   if (!can(req.user, 'meetings', 'view') && !req.user.isRoot) return res.status(403).json({ error: 'Forbidden' })
   const id = req.params.id
   const rows = await query(
-    `SELECT m.*, l.seller_name AS lead_name, l.comment AS lead_context
+    `SELECT m.*, l.seller_name AS lead_name
      FROM meetings m LEFT JOIN leads l ON l.id = m.lead_id
      WHERE m.id = :id LIMIT 1`,
     { id }
@@ -320,11 +320,6 @@ export const updateMeeting = asyncHandler(async (req, res) => {
     : (await query('SELECT user_id FROM meeting_assignees WHERE meeting_id = :id', { id })).map((r) => r.user_id)
   await assertNoOverlap(assigneeIdsForCheck, dateTime, id)
 
-  // Moving a still-Scheduled meeting to another date/time IS a reschedule —
-  // status follows automatically unless the user picked a status themselves.
-  let nextStatus = b.status !== undefined ? (MEETING_STATUSES.includes(b.status) ? b.status : current.status) : current.status
-  if (dateTime !== current.date_time && current.status === 'Scheduled' && nextStatus === 'Scheduled') nextStatus = 'Rescheduled'
-
   await query(
     `UPDATE meetings SET
       title = :title, lead_id = :leadId, contact_id = :contactId,
@@ -340,7 +335,7 @@ export const updateMeeting = asyncHandler(async (req, res) => {
       meetingType: b.meetingType !== undefined ? (MEETING_TYPES.includes(b.meetingType) ? b.meetingType : null) : current.meeting_type,
       meetingVariant: variant,
       meetingLink,
-      status: nextStatus,
+      status: b.status !== undefined ? (MEETING_STATUSES.includes(b.status) ? b.status : current.status) : current.status,
       dateTime,
       followUpDate: b.followUpDate ?? current.follow_up_date,
       notes: b.notes ?? current.notes,
@@ -457,135 +452,4 @@ export const updateMeetingNote = asyncHandler(async (req, res) => {
   await query('UPDATE meeting_notes SET body = :body, updated_at = NOW() WHERE id = :id', { id: note.id, body })
   const rows = await query('SELECT * FROM meeting_notes WHERE id = :id', { id: note.id })
   res.json({ note: rows[0] })
-})
-
-// ---------------------------------------------------------------------------
-// Reschedule / Cancel — dedicated actions (buttons on the meeting page and the
-// meetings list) instead of hand-editing the status dropdown. Both keep a
-// trail: an activity entry, a note on the meeting (with the reason, if given)
-// and an email to every assignee.
-
-const CLOSED_STATUSES = ['Completed', 'Cancelled']
-const MAX_REASON = 2000
-
-async function loadMeetingForAction(id) {
-  const rows = await query(
-    `SELECT m.*, l.seller_name AS lead_name FROM meetings m LEFT JOIN leads l ON l.id = m.lead_id WHERE m.id = :id LIMIT 1`,
-    { id }
-  )
-  return rows[0] || null
-}
-
-async function meetingAssigneesWithEmail(id) {
-  return query(
-    `SELECT u.id, u.name, u.email FROM meeting_assignees ma JOIN users u ON u.id = ma.user_id WHERE ma.meeting_id = :id`,
-    { id }
-  )
-}
-
-async function addSystemNote(meetingId, body, user) {
-  await query(
-    `INSERT INTO meeting_notes (id, meeting_id, body, created_by_id, created_by_name, created_by_team)
-     VALUES (:id, :meetingId, :body, :uid, :uname, :team)`,
-    { id: newId('NOTE'), meetingId, body, uid: user.id, uname: user.name, team: user.team }
-  )
-}
-
-function emailEach(people, build, subject) {
-  return Promise.all(
-    (people || []).filter((p) => p.email).map((p) => {
-      const { html, text } = build(p)
-      return sendMail({ to: p.email, subject, html, text }).catch(() => ({ sent: false }))
-    })
-  )
-}
-
-/** POST /meetings/:id/reschedule  { dateTime, reason? }
- * Moves the meeting to a new future date/time and sets status = Rescheduled. */
-export const rescheduleMeeting = asyncHandler(async (req, res) => {
-  if (!can(req.user, 'meetings', 'edit') && !req.user.isRoot) return res.status(403).json({ error: 'Forbidden' })
-  const id = req.params.id
-  const meeting = await loadMeetingForAction(id)
-  if (!meeting) return res.status(404).json({ error: 'Meeting not found' })
-  if (CLOSED_STATUSES.includes(meeting.status)) {
-    return res.status(400).json({ error: `A ${meeting.status.toLowerCase()} meeting can't be rescheduled.` })
-  }
-  const b = req.body || {}
-  const dateTime = toMysqlDateTime(b.dateTime)
-  if (!dateTime) return res.status(400).json({ error: 'New date & time is required.' })
-  if (dateTime === meeting.date_time) return res.status(400).json({ error: 'Pick a date & time different from the current one.' })
-  const [{ past }] = await query('SELECT :dt < NOW() AS past', { dt: dateTime })
-  if (Number(past)) return res.status(400).json({ error: 'The new date & time must be in the future.' })
-  const reason = String(b.reason || '').trim().slice(0, MAX_REASON)
-
-  const assigneeIds = (await query('SELECT user_id FROM meeting_assignees WHERE meeting_id = :id', { id })).map((r) => r.user_id)
-  await assertNoOverlap(assigneeIds, dateTime, id)
-
-  await query(
-    `UPDATE meetings SET date_time = :dt, status = 'Rescheduled', updated_at = NOW() WHERE id = :id`,
-    { id, dt: dateTime }
-  )
-
-  const oldLabel = formatMysqlDateTimeLabel(meeting.date_time)
-  const newLabel = formatMysqlDateTimeLabel(dateTime)
-  await addSystemNote(id, `Rescheduled: ${oldLabel} → ${newLabel}${reason ? `\nReason: ${reason}` : ''}`, req.user)
-  await logActivity({
-    module: 'Meeting', recordId: id, recordLabel: meeting.title,
-    action: 'updated', detail: `${req.user.name} rescheduled meeting "${meeting.title}" from ${oldLabel} to ${newLabel}${reason ? ` — ${reason}` : ''}`, user: req.user,
-  })
-  if (meeting.lead_id) {
-    await logActivity({
-      module: 'Lead', recordId: meeting.lead_id, recordLabel: meeting.lead_name,
-      action: 'updated', detail: `${req.user.name} rescheduled meeting "${meeting.title}" to ${newLabel}`, user: req.user,
-    })
-  }
-
-  const meetingUrl = `${APP_URL}/#/meetings/${id}`
-  await emailEach(
-    await meetingAssigneesWithEmail(id),
-    (p) => meetingRescheduledEmail({
-      name: p.name, title: meeting.title, leadName: meeting.lead_name,
-      oldDateTimeLabel: oldLabel, dateTimeLabel: newLabel, reason, meetingUrl,
-    }),
-    `Meeting rescheduled: ${meeting.title}`
-  )
-
-  const rows = await query('SELECT * FROM meetings WHERE id = :id', { id })
-  res.json({ meeting: rows[0], message: `Meeting rescheduled to ${newLabel}.` })
-})
-
-/** POST /meetings/:id/cancel  { reason? } — sets status = Cancelled. */
-export const cancelMeeting = asyncHandler(async (req, res) => {
-  if (!can(req.user, 'meetings', 'edit') && !req.user.isRoot) return res.status(403).json({ error: 'Forbidden' })
-  const id = req.params.id
-  const meeting = await loadMeetingForAction(id)
-  if (!meeting) return res.status(404).json({ error: 'Meeting not found' })
-  if (meeting.status === 'Cancelled') return res.status(400).json({ error: 'This meeting is already cancelled.' })
-  if (meeting.status === 'Completed') return res.status(400).json({ error: "A completed meeting can't be cancelled." })
-  const reason = String((req.body || {}).reason || '').trim().slice(0, MAX_REASON)
-
-  await query(`UPDATE meetings SET status = 'Cancelled', updated_at = NOW() WHERE id = :id`, { id })
-
-  const label = formatMysqlDateTimeLabel(meeting.date_time)
-  await addSystemNote(id, `Meeting cancelled (was scheduled for ${label})${reason ? `\nReason: ${reason}` : ''}`, req.user)
-  await logActivity({
-    module: 'Meeting', recordId: id, recordLabel: meeting.title,
-    action: 'updated', detail: `${req.user.name} cancelled meeting "${meeting.title}"${reason ? ` — ${reason}` : ''}`, user: req.user,
-  })
-  if (meeting.lead_id) {
-    await logActivity({
-      module: 'Lead', recordId: meeting.lead_id, recordLabel: meeting.lead_name,
-      action: 'updated', detail: `${req.user.name} cancelled meeting "${meeting.title}"`, user: req.user,
-    })
-  }
-
-  const meetingUrl = `${APP_URL}/#/meetings/${id}`
-  await emailEach(
-    await meetingAssigneesWithEmail(id),
-    (p) => meetingCancelledEmail({ name: p.name, title: meeting.title, leadName: meeting.lead_name, dateTimeLabel: label, reason, meetingUrl }),
-    `Meeting cancelled: ${meeting.title}`
-  )
-
-  const rows = await query('SELECT * FROM meetings WHERE id = :id', { id })
-  res.json({ meeting: rows[0], message: 'Meeting cancelled.' })
 })

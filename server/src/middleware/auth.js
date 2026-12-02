@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken'
 import crypto from 'crypto'
-import { query, authQuery } from '../config/db.js'
+import { query } from '../config/db.js'
 
 // A JWT alone can't be revoked before it expires, so "only one active
 // session per user, and a new login on another device instantly kicks out
@@ -97,9 +97,7 @@ export async function authRequired(req, res, next) {
     // A pending (pre-2FA) token must never be usable as a real session token.
     if (payload.purpose) return res.status(401).json({ error: 'Two-factor authentication required.' })
 
-    // Auth pool: the session check runs on EVERY request, so it must never
-    // queue behind heavy queries on the main pool (see config/db.js).
-    const rows = await authQuery(
+    const rows = await query(
       `SELECT u.*, r.name AS role_name, r.privileges, r.data_count_per_user
        FROM users u JOIN roles r ON r.id = u.role_id
        WHERE u.id = :id AND u.status = 'Active' LIMIT 1`,

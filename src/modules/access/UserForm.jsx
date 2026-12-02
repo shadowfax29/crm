@@ -96,8 +96,8 @@ export default function UserForm({ open, onClose, onSubmit, initial, roles }) {
           </FormField>
           <FormField label="Status">
             <Select value={status} onChange={(e) => setStatus(e.target.value)} disabled={!!initial?.is_root}>
-              <option value="Active">Active</option>
-              <option value="Inactive">Inactive</option>
+              <option>Active</option>
+              <option>Inactive</option>
             </Select>
           </FormField>
           {canGrantRoot && (

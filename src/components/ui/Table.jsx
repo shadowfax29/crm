@@ -2,17 +2,15 @@ import React, { useRef } from 'react'
 import { Inbox } from 'lucide-react'
 import EmptyState from './EmptyState'
 
-// Up to this many rows the table simply grows with its content (10 → 20 →
-// 50 → 100 rows) and the page scrolls normally — no box-in-a-box scrolling.
-// Only the very large page sizes (500 / 1000 / 2000 / 5000) get an internal
-// scroll window, sized to the screen, so Pagination isn't thousands of
-// pixels down the page.
-const GROW_UP_TO_ROWS = 100
+// Approximate row/header heights (px) used to size the fixed-height scroll
+// window — doesn't need to be pixel-exact, just close enough that ~10 rows
+// are visible before the internal scrollbar kicks in.
+const HEADER_HEIGHT = 41
+const ROW_HEIGHT = 49
+
 export default function Table({
   columns, data, keyField = 'id', onRowClick, emptyTitle = 'No records found', emptyDescription,
-  // fixedHeight/visibleRows: kept for existing callers; the window now only
-  // applies past GROW_UP_TO_ROWS rows.
-  fixedHeight = false, visibleRows = 10, // eslint-disable-line no-unused-vars
+  fixedHeight = false, visibleRows = 10,
 }) {
   const scrollRef = useRef(null)
   const drag = useRef({ active: false, moved: false, startX: 0, startScrollLeft: 0 })
@@ -45,8 +43,6 @@ export default function Table({
     window.addEventListener('mousemove', onWindowMove)
     window.addEventListener('mouseup', onWindowUp)
   }
-  const scrollInside = data.length > GROW_UP_TO_ROWS
-
   const onRowClickGuarded = (row) => {
     if (drag.current.moved) { drag.current.moved = false; return }
     onRowClick?.(row)
@@ -55,16 +51,22 @@ export default function Table({
   return (
     <div
       ref={scrollRef}
-      className={`overflow-x-auto select-none ${scrollInside ? 'overflow-y-auto' : ''}`}
+      className={`overflow-x-auto select-none ${fixedHeight ? 'overflow-y-auto' : ''}`}
       style={{
         cursor: onRowClick === undefined ? undefined : 'grab',
-        maxHeight: scrollInside ? 'calc(100vh - 180px)' : undefined,
+        // Caps the table's own height at ~`visibleRows` rows regardless of
+        // how many rows are actually loaded (up to 5000/page) — without this,
+        // a large page size makes the table thousands of pixels tall and
+        // pushes Pagination far below the fold, forcing a full page scroll
+        // just to change page. The table scrolls internally instead;
+        // Pagination stays put directly under it.
+        maxHeight: fixedHeight ? HEADER_HEIGHT + visibleRows * ROW_HEIGHT : undefined,
       }}
       onMouseDown={onMouseDown}
     >
       <table className="w-full text-left text-sm">
-        <thead className={scrollInside ? 'sticky top-0 z-10' : ''}>
-          <tr className={`border-b border-ink-100 dark:border-white/10 ${scrollInside ? 'bg-ink-100 dark:bg-ink-900' : 'bg-ink-50/60 dark:bg-ink-900/60'}`}>
+        <thead className={fixedHeight ? 'sticky top-0 z-10' : ''}>
+          <tr className={`border-b border-ink-100 dark:border-white/10 ${fixedHeight ? 'bg-ink-100 dark:bg-ink-900' : 'bg-ink-50/60 dark:bg-ink-900/60'}`}>
             {columns.map((col) => (
               <th key={col.key} className="whitespace-nowrap px-5 py-3 font-secondary text-[10.5px] font-semibold uppercase tracking-[0.2em] text-ink-500 dark:text-ink-400">
                 {col.header}
