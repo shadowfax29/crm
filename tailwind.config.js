@@ -130,6 +130,10 @@ export default {
           '0%, 49%': { opacity: '1' },
           '50%, 100%': { opacity: '0' },
         },
+        slideInRight: {
+          '0%': { transform: 'translateX(100%)', opacity: '0' },
+          '100%': { transform: 'translateX(0)', opacity: '1' },
+        },
       },
       animation: {
         'fade-in': 'fadeIn .4s ease-out both',
@@ -138,6 +142,7 @@ export default {
         'glow-pulse': 'glowPulse 9s ease-in-out infinite',
         scanline: 'scanline 11s linear infinite',
         blink: 'blink 1.2s step-end infinite',
+        'slide-in-right': 'slideInRight .28s cubic-bezier(0.16,1,0.3,1) both',
       },
     },
   },

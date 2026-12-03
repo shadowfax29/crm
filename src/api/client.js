@@ -551,6 +551,71 @@ export const insertionOrderApi = {
   remove: (id) => api(`/insertion-orders/${id}`, { method: 'DELETE' }),
 }
 
+export const tktApi = {
+  me: () => api('/ticketing/me'),
+  catalog: () => api('/ticketing/catalog'),
+  report: (params = {}) => {
+    const q = new URLSearchParams()
+    Object.entries(params).forEach(([k, v]) => { if (v != null && v !== '') q.set(k, v) })
+    return api(`/ticketing/report${q.toString() ? `?${q}` : ''}`)
+  },
+  mine: (params = {}) => {
+    const q = new URLSearchParams()
+    Object.entries(params).forEach(([k, v]) => { if (v != null && v !== '') q.set(k, v) })
+    return api(`/ticketing/tickets/mine${q.toString() ? `?${q}` : ''}`)
+  },
+  inbox: (params = {}) => {
+    const q = new URLSearchParams()
+    Object.entries(params).forEach(([k, v]) => { if (v != null && v !== '') q.set(k, v) })
+    return api(`/ticketing/tickets/inbox${q.toString() ? `?${q}` : ''}`)
+  },
+  get: (key) => api(`/ticketing/tickets/${key}`),
+  history: (key) => api(`/ticketing/tickets/${key}/history`),
+  create: (payload) => api('/ticketing/tickets', { method: 'POST', body: JSON.stringify(payload) }),
+  reply: (key, body) => api(`/ticketing/tickets/${key}/reply`, { method: 'POST', body: JSON.stringify({ body }) }),
+  note: (key, body) => api(`/ticketing/tickets/${key}/note`, { method: 'POST', body: JSON.stringify({ body }) }),
+  transfer: (key, teamId, reason) => api(`/ticketing/tickets/${key}/transfer`, { method: 'POST', body: JSON.stringify({ teamId, reason }) }),
+  status: (key, status, text) => api(`/ticketing/tickets/${key}/status`, { method: 'POST', body: JSON.stringify({ status, ...(text ? { text } : {}) }) }),
+  priority: (key, priority) => api(`/ticketing/tickets/${key}/priority`, { method: 'POST', body: JSON.stringify({ priority }) }),
+  assign: (key, userId) => api(`/ticketing/tickets/${key}/assign`, { method: 'POST', body: JSON.stringify({ userId }) }),
+  take: (key) => api(`/ticketing/tickets/${key}/take`, { method: 'POST', body: '{}' }),
+  reopen: (key, reason) => api(`/ticketing/tickets/${key}/reopen`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  categories: () => api('/ticketing/settings/categories'),
+  saveCategory: (data, id) => id
+    ? api(`/ticketing/settings/categories/${id}`, { method: 'PUT', body: JSON.stringify(data) })
+    : api('/ticketing/settings/categories', { method: 'POST', body: JSON.stringify(data) }),
+  saveSub: (catId, data, id) => id
+    ? api(`/ticketing/settings/categories/${catId}/subcategories/${id}`, { method: 'PUT', body: JSON.stringify(data) })
+    : api(`/ticketing/settings/categories/${catId}/subcategories`, { method: 'POST', body: JSON.stringify(data) }),
+  setFields: (subId, fields) => api(`/ticketing/settings/subcategories/${subId}/fields`, { method: 'PUT', body: JSON.stringify({ fields }) }),
+  deleteSub: (catId, subId) => api(`/ticketing/settings/categories/${catId}/subcategories/${subId}`, { method: 'DELETE' }),
+  setRules: (catId, rules) => api(`/ticketing/settings/categories/${catId}/rules`, { method: 'PUT', body: JSON.stringify({ rules }) }),
+  teams: () => api('/ticketing/settings/teams'),
+  saveTeam: (data, id) => id
+    ? api(`/ticketing/settings/teams/${id}`, { method: 'PUT', body: JSON.stringify(data) })
+    : api('/ticketing/settings/teams', { method: 'POST', body: JSON.stringify(data) }),
+  deleteTeam: (id) => api(`/ticketing/settings/teams/${id}`, { method: 'DELETE' }),
+  teamMembers: (id) => api(`/ticketing/settings/teams/${id}/members`),
+  setMembers: (id, members) => api(`/ticketing/settings/teams/${id}/members`, { method: 'PUT', body: JSON.stringify({ members }) }),
+  addTeamMember: (teamId, userId, privilege = 'ASSOCIATE') => api(`/ticketing/settings/teams/${teamId}/members/${userId}`, { method: 'POST', body: JSON.stringify({ privilege }) }),
+  removeTeamMember: (teamId, userId) => api(`/ticketing/settings/teams/${teamId}/members/${userId}`, { method: 'DELETE' }),
+  allUserRoles: () => api('/ticketing/settings/user-roles'),
+  listRoles: () => api('/ticketing/settings/roles'),
+  saveRole: (data, id) => id
+    ? api(`/ticketing/settings/roles/${id}`, { method: 'PUT', body: JSON.stringify(data) })
+    : api('/ticketing/settings/roles', { method: 'POST', body: JSON.stringify(data) }),
+  deleteRole: (id) => api(`/ticketing/settings/roles/${id}`, { method: 'DELETE' }),
+  roleUsers: (id) => api(`/ticketing/settings/roles/${id}/users`),
+  setUserRole: (roleId, userId) => api(`/ticketing/settings/roles/${roleId}/users/${userId}`, { method: 'POST' }),
+  removeUserRole: (roleId, userId) => api(`/ticketing/settings/roles/${roleId}/users/${userId}`, { method: 'DELETE' }),
+  uploadAttachments: (key, files) => {
+    const fd = new FormData()
+    files.forEach((f) => fd.append('files', f))
+    return api(`/ticketing/tickets/${key}/attachments`, { method: 'POST', body: fd })
+  },
+  users: (q = '') => api(`/ticketing/settings/users?q=${encodeURIComponent(q)}`),
+}
+
 export const meetingApi = {
   list: (params = {}) => {
     const q = new URLSearchParams()

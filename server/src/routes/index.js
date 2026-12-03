@@ -71,6 +71,17 @@ import {
 } from '../controllers/publicController.js'
 import { publicApiKeyRequired } from '../middleware/publicApiAuth.js'
 import { rateLimit } from '../middleware/rateLimiter.js'
+import {
+  getMe as tktMe, getCatalog, createTicket, listMine, listInbox,
+  getTicket, replyTicket, addNote, transferTicket, changeStatus, setPriority, assignTicket, takeTicket, reopenTicket, getHistory,
+  listCategories, saveCategory, saveSubcategory, setSubcategoryFields, deleteSubcategory, setCategoryRules,
+  tktUploadMiddleware, uploadAttachments,
+  listTeams as tktListTeams, saveTeam as tktSaveTeam, setTeamMembers, getTeamMembers, addTeamMember, removeTeamMember, deleteTeam as tktDeleteTeam,
+  searchUsers as tktSearchUsers,
+  listRoles as tktListRoles, saveRole as tktSaveRole, deleteRole as tktDeleteRole,
+  listRoleUsers, setUserRole, removeUserRole, allUserRoles,
+  getReport,
+} from '../controllers/ticketingController.js'
 
 const router = Router()
 
@@ -259,6 +270,50 @@ router.put('/insertion-orders/:id', authRequired, updateInsertionOrder)
 router.delete('/insertion-orders/:id', authRequired, deleteInsertionOrder)
 
 router.get('/sd-pods', authRequired, listSdPods)
+
+// ── Ticketing ─────────────────────────────────────────────────────────────────
+router.get('/ticketing/me', authRequired, tktMe)
+router.get('/ticketing/catalog', authRequired, getCatalog)
+router.get('/ticketing/report', authRequired, getReport)
+router.get('/ticketing/settings/categories', authRequired, listCategories)
+router.post('/ticketing/settings/categories', authRequired, saveCategory)
+router.put('/ticketing/settings/categories/:id', authRequired, saveCategory)
+router.post('/ticketing/settings/categories/:cid/subcategories', authRequired, saveSubcategory)
+router.put('/ticketing/settings/categories/:cid/subcategories/:sid', authRequired, saveSubcategory)
+router.put('/ticketing/settings/subcategories/:sid/fields', authRequired, setSubcategoryFields)
+router.delete('/ticketing/settings/categories/:cid/subcategories/:sid', authRequired, deleteSubcategory)
+router.put('/ticketing/settings/categories/:cid/rules', authRequired, setCategoryRules)
+router.get('/ticketing/settings/teams', authRequired, tktListTeams)
+router.post('/ticketing/settings/teams', authRequired, tktSaveTeam)
+router.put('/ticketing/settings/teams/:id', authRequired, tktSaveTeam)
+router.delete('/ticketing/settings/teams/:id', authRequired, tktDeleteTeam)
+router.get('/ticketing/settings/teams/:id/members', authRequired, getTeamMembers)
+router.put('/ticketing/settings/teams/:id/members', authRequired, setTeamMembers)
+router.post('/ticketing/settings/teams/:id/members/:userId', authRequired, addTeamMember)
+router.delete('/ticketing/settings/teams/:id/members/:userId', authRequired, removeTeamMember)
+router.get('/ticketing/settings/users', authRequired, tktSearchUsers)
+router.get('/ticketing/settings/user-roles', authRequired, allUserRoles)
+router.get('/ticketing/settings/roles', authRequired, tktListRoles)
+router.post('/ticketing/settings/roles', authRequired, tktSaveRole)
+router.put('/ticketing/settings/roles/:id', authRequired, tktSaveRole)
+router.delete('/ticketing/settings/roles/:id', authRequired, tktDeleteRole)
+router.get('/ticketing/settings/roles/:id/users', authRequired, listRoleUsers)
+router.post('/ticketing/settings/roles/:id/users/:userId', authRequired, setUserRole)
+router.delete('/ticketing/settings/roles/:id/users/:userId', authRequired, removeUserRole)
+router.post('/ticketing/tickets', authRequired, createTicket)
+router.get('/ticketing/tickets/mine', authRequired, listMine)
+router.get('/ticketing/tickets/inbox', authRequired, listInbox)
+router.get('/ticketing/tickets/:key', authRequired, getTicket)
+router.post('/ticketing/tickets/:key/reply', authRequired, replyTicket)
+router.post('/ticketing/tickets/:key/note', authRequired, addNote)
+router.post('/ticketing/tickets/:key/attachments', authRequired, tktUploadMiddleware, uploadAttachments)
+router.post('/ticketing/tickets/:key/transfer', authRequired, transferTicket)
+router.post('/ticketing/tickets/:key/status', authRequired, changeStatus)
+router.post('/ticketing/tickets/:key/priority', authRequired, setPriority)
+router.post('/ticketing/tickets/:key/assign', authRequired, assignTicket)
+router.post('/ticketing/tickets/:key/take', authRequired, takeTicket)
+router.post('/ticketing/tickets/:key/reopen', authRequired, reopenTicket)
+router.get('/ticketing/tickets/:key/history', authRequired, getHistory)
 
 router.get('/poc/roster', authRequired, listPocRoster)
 router.put('/poc/:userId/frequency', authRequired, updatePocUserFrequency)

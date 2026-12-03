@@ -14,7 +14,8 @@ const APP_URL = (process.env.APP_URL || 'http://localhost:4001').replace(/\/$/, 
 const MODULE_KEYS = [
   'dashboard', 'masterData', 'companies', 'strategies', 'contacts',
   'leads', 'accounts', 'deals', 'meetings', 'liveAccounts', 'insertionOrders',
-  'access', 'masterLog',
+  'access', 'masterLog', 'websiteLeads', 'pocDelivery',
+  'tkt_new', 'tkt_my', 'tkt_inbox', 'tkt_report', 'tkt_teams', 'tkt_categories', 'tkt_roles',
 ]
 
 const AVATAR_COLORS = ['#e85417', '#e0663b', '#0ea472', '#8b5cf6', '#d97757', '#0ea5e9', '#f59e0b']

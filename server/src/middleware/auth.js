@@ -23,7 +23,9 @@ export function signToken(user, sessionId) {
   return jwt.sign(
     {
       id: user.id,
+      sub: String(user.id),
       email: user.email,
+      name: user.name,
       team: user.team,
       roleId: user.role_id,
       isRoot: !!user.is_root,

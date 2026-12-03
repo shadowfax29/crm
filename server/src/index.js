@@ -62,6 +62,7 @@ app.use(express.json({ limit: '15mb' }))
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'))
 
 app.use('/api', router)
+app.use('/uploads', express.static(path.join(__dirname, '../uploads')))
 
 app.use(errorHandler)
 

@@ -216,11 +216,11 @@ export default function Login() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode])
 
-  if (user && !holdForGranted) return <Navigate to={'/dashboard'} replace />
+  if (user && !holdForGranted) return <Navigate to={'/workspace'} replace />
 
-  const proceedToApp = (u) => {
-    const path = firstAllowedPath((mod, act) => (u.isRoot ? true : !!u.privileges?.[mod]?.[act]))
-    navigate(path)
+  const proceedToApp = () => {
+    localStorage.removeItem('tm_workspace')
+    navigate('/workspace', { replace: true })
   }
 
   const resetToLogin = () => {
@@ -381,7 +381,7 @@ export default function Login() {
 
   const openWorkspace = () => {
     setHoldForGranted(false)
-    proceedToApp(grantedUser)
+    proceedToApp()
   }
 
   const submitForgot = async () => {

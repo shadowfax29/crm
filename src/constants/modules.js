@@ -21,6 +21,13 @@ export const APP_MODULES = [
   { key: 'masterLog', label: 'Master Log', path: '/master-log', group: 'admin', crud: false },
   { key: 'websiteLeads', label: 'Website Leads', path: '/website-inquiries', group: 'admin', crud: true },
   { key: 'pocDelivery', label: 'POC Roster', path: '/poc-delivery', group: 'bi', crud: true },
+  { key: 'tkt_new',        label: 'Raise Tickets',              path: '/tickets',            group: 'ticketing', crud: false },
+  { key: 'tkt_my',         label: 'My Tickets',                 path: '/tickets',            group: 'ticketing', crud: false },
+  { key: 'tkt_inbox',      label: 'Ticket Inbox (Agent)',        path: '/tickets',            group: 'ticketing', crud: false },
+  { key: 'tkt_teams',      label: 'Ticket Teams (Admin)',        path: '/tickets/teams',      group: 'ticketing', crud: false },
+  { key: 'tkt_categories', label: 'Ticket Categories (Admin)',   path: '/tickets/categories', group: 'ticketing', crud: false },
+  { key: 'tkt_roles',      label: 'Ticket Roles (Admin)',        path: '/tickets/roles',      group: 'ticketing', crud: false },
+  { key: 'tkt_report',     label: 'Ticket Reports',             path: '/tickets/report',     group: 'ticketing', crud: false },
 ]
 
 export const emptyActions = () => ({ view: false, create: false, edit: false, delete: false })

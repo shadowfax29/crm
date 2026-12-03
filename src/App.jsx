@@ -3,11 +3,13 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import { STORAGE_KEYS, seedIfEmpty, replaceAll } from './utils/storage'
 import { seedActivities, seedEmailThreads, DATA_SEED_VERSION } from './data/seed'
 import ProtectedRoute from './routes/ProtectedRoute'
+import { useAuth } from './context/AuthContext'
 import Loader from './components/ui/Loader'
 import SessionExpiredModal from './components/SessionExpiredModal'
 
 import Login from './pages/Login'
 import ResetPassword from './pages/ResetPassword'
+import WorkspaceSelect from './pages/WorkspaceSelect'
 import Dashboard from './pages/Dashboard'
 import Security from './pages/Security'
 import NotFound from './pages/NotFound'
@@ -42,6 +44,12 @@ import PublisherReferralList from './modules/publisherReferrals/PublisherReferra
 import NewsletterSubscriberList from './modules/newsletter/NewsletterSubscriberList'
 import PocDeliveryList from './modules/pocDelivery/PocDeliveryList'
 import TappedInExtension from './modules/tools/TappedInExtension'
+import TicketList from './modules/ticketing/TicketList'
+import TicketDetail from './modules/ticketing/TicketDetail'
+import SettingsTeams from './modules/ticketing/SettingsTeams'
+import SettingsCategories from './modules/ticketing/SettingsCategories'
+import SettingsRoles from './modules/ticketing/SettingsRoles'
+import TicketReport from './modules/ticketing/TicketReport'
 
 // Every CRM entity (leads, contacts, accounts, deals, live accounts,
 // insertion orders, roles, users) now lives in the backend DB — see
@@ -58,6 +66,13 @@ function bootstrap() {
     seedIfEmpty(STORAGE_KEYS.activities, seedActivities)
     seedIfEmpty(STORAGE_KEYS.emailThreads, seedEmailThreads)
   }
+}
+
+function WorkspaceSelectGuard() {
+  const { user, ready } = useAuth()
+  if (!ready) return <Loader label="Loading…" />
+  if (!user) return <Navigate to="/login" replace />
+  return <WorkspaceSelect />
 }
 
 export default function App() {
@@ -77,6 +92,7 @@ export default function App() {
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
       <Route path="/login" element={<Login />} />
       <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/workspace" element={<WorkspaceSelectGuard />} />
 
       <Route path="/dashboard" element={<ProtectedRoute module="dashboard"><Dashboard /></ProtectedRoute>} />
       <Route path="/security" element={<ProtectedRoute><Security /></ProtectedRoute>} />
@@ -129,6 +145,15 @@ export default function App() {
       <Route path="/tools/tappedin-extension" element={<ProtectedRoute module="masterLog"><TappedInExtension /></ProtectedRoute>} />
 
       <Route path="/poc-delivery" element={<ProtectedRoute module="pocDelivery"><PocDeliveryList /></ProtectedRoute>} />
+
+      {/* Ticketing — no module gate on the list/detail routes; the page itself
+          handles the agent vs. requester view based on tkt_* privileges. */}
+      <Route path="/tickets" element={<ProtectedRoute><TicketList /></ProtectedRoute>} />
+      <Route path="/tickets/teams" element={<ProtectedRoute module="tkt_teams"><SettingsTeams /></ProtectedRoute>} />
+      <Route path="/tickets/categories" element={<ProtectedRoute module="tkt_categories"><SettingsCategories /></ProtectedRoute>} />
+      <Route path="/tickets/roles" element={<ProtectedRoute module="tkt_roles"><SettingsRoles /></ProtectedRoute>} />
+      <Route path="/tickets/report" element={<ProtectedRoute module="tkt_report"><TicketReport /></ProtectedRoute>} />
+      <Route path="/tickets/:key" element={<ProtectedRoute><TicketDetail /></ProtectedRoute>} />
 
       <Route path="*" element={<ProtectedRoute><NotFound /></ProtectedRoute>} />
     </Routes>

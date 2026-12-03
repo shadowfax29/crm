@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Pencil, Trash2, KeyRound, Copy, Check } from 'lucide-react'
-import { roleApi, usersApi } from '../../api/client'
+import { roleApi, usersApi, tktApi } from '../../api/client'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
 import ListPageHeader from '../../components/ListPageHeader'
@@ -42,6 +42,8 @@ export default function UserList() {
   const { user, can, refreshUser } = useAuth()
   const toast = useToast()
   const [roles, setRoles] = useState([])
+  const [tktRoles, setTktRoles] = useState([])
+  const [tktUserRoles, setTktUserRoles] = useState({}) // userId → roleId
   const [users, setUsers] = useState([])
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
@@ -67,9 +69,15 @@ export default function UserList() {
   const refresh = async () => {
     setLoading(true)
     try {
-      const [rolesRes, usersRes] = await Promise.all([roleApi.list(), usersApi.list()])
+      const [rolesRes, usersRes, tktRolesRes, tktUrRes] = await Promise.all([
+        roleApi.list(), usersApi.list(), tktApi.listRoles(), tktApi.allUserRoles(),
+      ])
       setRoles(rolesRes.data || [])
       setUsers(usersRes.data || [])
+      setTktRoles(tktRolesRes.data || [])
+      const urMap = {}
+      ;(tktUrRes.data || []).forEach((r) => { urMap[r.user_id] = r.role_id })
+      setTktUserRoles(urMap)
       refreshUser?.()
     } catch (e) {
       toast.error(e.message)
@@ -128,6 +136,21 @@ export default function UserList() {
     }
   }
 
+  const handleTktRoleChange = async (userId, newRoleId) => {
+    try {
+      if (newRoleId === '') {
+        const oldRoleId = tktUserRoles[userId]
+        if (oldRoleId) await tktApi.removeUserRole(oldRoleId, userId)
+        setTktUserRoles((prev) => { const next = { ...prev }; delete next[userId]; return next })
+      } else {
+        await tktApi.setUserRole(newRoleId, userId)
+        setTktUserRoles((prev) => ({ ...prev, [userId]: Number(newRoleId) }))
+      }
+    } catch (e) {
+      toast.error(e.message)
+    }
+  }
+
   const columns = [
     { key: 'name', header: 'User', render: (r) => (
       <div className="flex items-center gap-3">
@@ -140,6 +163,19 @@ export default function UserList() {
     ) },
     { key: 'roleId', header: 'Role', render: (r) => roleName(r.role_id) },
     { key: 'team', header: 'Team' },
+    { key: 'tktRole', header: 'Ticket Role', render: (r) => (
+      <select
+        value={tktUserRoles[r.id] ?? ''}
+        onChange={(e) => handleTktRoleChange(r.id, e.target.value)}
+        onClick={(e) => e.stopPropagation()}
+        className="text-xs rounded-md border border-ink-200 dark:border-white/10 bg-white dark:bg-ink-800 text-ink-700 dark:text-ink-200 px-2 py-1 focus:outline-none focus:ring-1 focus:ring-brand-500"
+      >
+        <option value="">— None —</option>
+        {tktRoles.filter((tr) => tr.active).map((tr) => (
+          <option key={tr.id} value={tr.id}>{tr.name}</option>
+        ))}
+      </select>
+    ) },
     { key: 'modules', header: 'Modules', render: (r) => {
       const role = roles.find((x) => x.id === r.role_id)
       const n = r.is_root ? APP_MODULES.length : APP_MODULES.filter((m) => role?.privileges?.[m.key]?.view).length
